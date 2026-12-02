@@ -2294,11 +2294,13 @@
     // Tái tính toán và kết xuất đề xuất
     updateDynamicRecommendations();
 
-    // Đồng bộ sang Mode B (Phòng Thí Nghiệm Học Thuật)
-    if (window.MoodGraphApp && typeof window.MoodGraphApp.changeLabUser === 'function') {
-      const labState = window.AcademicLab && window.AcademicLab.state;
-      if (labState && labState.selectedUser !== personaId) {
-        window.MoodGraphApp.changeLabUser(personaId, true);
+    // Đồng bộ sang Mode B (Phòng Thí Nghiệm Học Thuật) với cờ chống đệ quy vô tận
+    if (!MoodGraphState._isSyncingLabUser && window.MoodGraphApp && typeof window.MoodGraphApp.changeLabUser === 'function') {
+      MoodGraphState._isSyncingLabUser = true;
+      try {
+        window.MoodGraphApp.changeLabUser(targetLabUser, true);
+      } finally {
+        MoodGraphState._isSyncingLabUser = false;
       }
     }
 
@@ -2486,21 +2488,19 @@
     const content = document.getElementById('matrix-overlap-content') || document.getElementById('heatmap-cell-modal-body');
     if (!modal || !content || !window.MOCK_DATA) return;
 
-    const overlaps = window.MOCK_DATA.pairwiseOverlaps || [];
-    const top10ByModel = window.MOCK_DATA.top10ByModel || {};
+    const activeUser = (window.AcademicLab && window.AcademicLab.state && window.AcademicLab.state.selectedUser) || 'user1';
+    const dynamicRecs = (window.AcademicLab && typeof window.AcademicLab.computeDynamicRecommendationsForLab === 'function')
+      ? window.AcademicLab.computeDynamicRecommendationsForLab(activeUser)
+      : null;
+    const top10ByModel = (dynamicRecs && dynamicRecs.top10ByModel) || window.MOCK_DATA.top10ByModel || {};
 
     const isSelf = modelA === modelB;
-    const pair = overlaps.find(p => 
-      (p.modelA === modelA && p.modelB === modelB) || 
-      (p.modelA === modelB && p.modelB === modelA)
-    );
-
-    let commonMovieIds = [];
-    if (isSelf) {
-      commonMovieIds = (top10ByModel[modelA] || []).map(m => m.movieId);
-    } else if (pair && pair.commonMovieIds) {
-      commonMovieIds = pair.commonMovieIds;
-    }
+    const listA = top10ByModel[modelA] || [];
+    const listB = top10ByModel[modelB] || [];
+    const setB = new Set(listB.map(m => Number(m.movieId)));
+    const commonMovieIds = isSelf
+      ? listA.map(m => Number(m.movieId))
+      : listA.map(m => Number(m.movieId)).filter(id => setB.has(id));
 
     let moviesHtml = '';
     if (commonMovieIds.length > 0) {
@@ -3246,6 +3246,40 @@
 
     // Hệ thống chấm điểm đánh giá phim và cập nhật sở thích thời gian thực (Vòng lặp kín)
     submitRating,
+    resetCurrentUserRatings: function () {
+      MoodGraphState.userRatings = {};
+      if (MoodGraphState.activePersonaId === 'live_session') {
+        MoodGraphState.liveSessionRatings = {};
+        saveStorageJson("moodgraph_live_session_ratings", {});
+      }
+      MoodGraphState.isColdStart = true;
+      MoodGraphState.boostedGenres = [];
+      saveStorageJson("moodgraph_user_ratings", {});
+
+      const optLiveH = document.getElementById('opt-header-live');
+      if (optLiveH) {
+        const liveCount = Object.keys(MoodGraphState.liveSessionRatings || {}).length;
+        optLiveH.textContent = `🎬 Bạn (${liveCount} đánh giá)`;
+      }
+      const subLive = document.getElementById('btn-live-session-subtitle');
+      if (subLive && MoodGraphState.activePersonaId === 'live_session') {
+        subLive.textContent = '0 đánh giá (Đã Reset)';
+      }
+
+      updateDynamicRecommendations();
+
+      if (window.AcademicLab && typeof window.AcademicLab.onUserRatingsChanged === 'function') {
+        window.AcademicLab.onUserRatingsChanged();
+      }
+      const labUser = (window.AcademicLab && window.AcademicLab.state && window.AcademicLab.state.selectedUser) || 'user1';
+      if (typeof window.MoodGraphApp.changeLabUser === 'function') {
+        window.MoodGraphApp.changeLabUser(labUser, true);
+      }
+
+      if (typeof showToast === 'function') {
+        showToast("Đã Reset Đánh Giá", "Toàn bộ lịch sử sao của tài khoản hiện tại đã được xóa về 0 để bạn thử kịch bản mới.", "info");
+      }
+    },
     previewRating,
     resetRatingPreview,
     renderRatingStarsSvg,

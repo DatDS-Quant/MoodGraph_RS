@@ -1314,14 +1314,29 @@
       movie: getMovieById(mid)
     })).filter(e => e.movie);
 
-    // Lọc danh sách phim ứng viên (loại trừ các phim đã đánh giá để gợi ý phim mới)
-    const candidates = catalog.filter(m => !userRatings[m.movieId]);
+    // Giao thức Leave-1-Last trực tiếp cho Tài khoản cá nhân:
+    // Chỉ phim có đánh giá TÍCH CỰC (>= 3.5★) mới đủ điều kiện làm Phim Mục Tiêu (Positive Target).
+    // Nếu có >= 2 đánh giá và có ít nhất 1 phim >= 3.5★:
+    //   - Chọn phim >= 3.5★ đánh giá sau cùng làm Phim Mục Tiêu ẩn.
+    //   - Dùng toàn bộ các phim còn lại (kể cả phim < 3.5★ để làm tín hiệu tránh gợi ý) làm tập Train.
+    let liveTargetMovieId = null;
+    let trainEntries = ratedEntries;
+    const positiveEntries = ratedEntries.filter(e => e.score >= 3.5);
+    if (ratedEntries.length >= 2 && positiveEntries.length >= 1) {
+      const holdout = positiveEntries[positiveEntries.length - 1];
+      liveTargetMovieId = holdout.movieId;
+      trainEntries = ratedEntries.filter(e => e.movieId !== liveTargetMovieId);
+    }
+    const trainIdSet = new Set(trainEntries.map(e => e.movieId));
+
+    // Lọc danh sách phim ứng viên (loại trừ các phim đã dùng trong tập train suy luận)
+    const candidates = catalog.filter(m => !trainIdSet.has(m.movieId));
 
     // [Mô hình 1: Spark ALS Collaborative Filtering]
     const alsScored = candidates.map(c => {
       let totalSim = 0;
       let totalWeight = 0;
-      ratedEntries.forEach(r => {
+      trainEntries.forEach(r => {
         const weight = (r.score - 2.5); // Điểm đánh giá cao tạo sức hút mạnh
         let sim = 0;
         // Liên kết phim tương đồng (Item-Item / Matrix Factorization)
@@ -1362,8 +1377,8 @@
     // [Mô hình 2: Knowledge Graph (KG)]
     const kgScored = candidates.map(c => {
       let kgScore = 0;
-      const targetRated = ratedEntries.filter(r => r.score >= 3.0);
-      const useEntries = targetRated.length > 0 ? targetRated : ratedEntries;
+      const targetRated = trainEntries.filter(r => r.score >= 3.0);
+      const useEntries = targetRated.length > 0 ? targetRated : trainEntries;
 
       useEntries.forEach(r => {
         const w = r.score / 5.0;
@@ -1424,6 +1439,7 @@
       isColdStart: false,
       numRatings: numRatings,
       ratedMovies: ratedEntries,
+      targetMovieId: liveTargetMovieId,
       userBadge: `Khán giả thực tế (Live Session • ${numRatings} đánh giá)`,
       top10ByModel: top10Map
     };
@@ -1509,39 +1525,126 @@
     const coverageMetrics = (window.MOCK_DATA.longTailData && window.MOCK_DATA.longTailData.coverageMetrics) || [];
     const modelKeys = ['als', 'kg', 'hybrid_rrf', 'hybrid_weighted', 'popularity'];
 
-    // Kết xuất Banner trạng thái trực tiếp
+    // Xác định Phim Mục Tiêu (Ground-Truth Leave-1-Last Target) cho từng đoàn hệ mẫu và Live Session (>=2 đánh giá)
+    const GROUND_TRUTH_TARGETS = {
+      user1: 1208,   // Apocalypse Now (1979) — Phim chiến tranh/tâm lý chiều sâu
+      user2: 7361,   // Eternal Sunshine of the Spotless Mind (2004) — Sci-Fi tâm lý ngách
+      user3: 913,    // The Maltese Falcon (1941) — Crime/Film-Noir kinh điển
+      user42: 1208   // Apocalypse Now (1979) — Kiểm chuẩn Cold-Start
+    };
+    const activeUserKey = AcademicLabState.selectedUser;
+    const targetMovieId = (activeUserKey === 'live_session')
+      ? (recsResult.targetMovieId || null)
+      : (GROUND_TRUTH_TARGETS[activeUserKey] || null);
+    const targetMovieObj = targetMovieId ? getMovieById(targetMovieId) : null;
+
+    // Kết xuất Banner trạng thái trực tiếp hoặc Banner Phim Mục Tiêu Ground-Truth
     const bannerContainer = document.getElementById('live-session-status-banner');
     if (bannerContainer) {
       if (AcademicLabState.selectedUser === 'live_session') {
         const numR = recsResult.numRatings || 0;
-        if (numR > 0) {
-          const sampleList = (recsResult.ratedMovies || []).slice(0, 4).map(r => `<span class="px-1.5 py-0.5 rounded bg-black/40 text-[#FDE68A]">${r.movie ? (r.movie.vietnameseTitle || r.movie.cleanTitle || r.movie.title) : ('Phim #' + r.movieId)} (${r.score}★)</span>`).join(' ');
+        if (numR >= 2 && targetMovieId && targetMovieObj) {
+          const targetTitle = targetMovieObj.vietnameseTitle || targetMovieObj.cleanTitle || targetMovieObj.title;
+          const targetEntry = (recsResult.ratedMovies || []).find(r => Number(r.movieId) === Number(targetMovieId));
+          const targetScoreText = targetEntry ? `${Number(targetEntry.score).toFixed(1)}★` : '';
+          const ratedPills = (recsResult.ratedMovies || []).map(r => {
+            const mTitle = r.movie ? (r.movie.vietnameseTitle || r.movie.cleanTitle || r.movie.title) : (`Phim #${r.movieId}`);
+            const isTarget = Number(r.movieId) === Number(targetMovieId);
+            return `<span class="px-2 py-0.5 rounded ${isTarget ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 font-semibold' : 'bg-black/40 text-[#FDE68A] border border-white/10'}">${isTarget ? '🎯 ' : ''}${mTitle} (${Number(r.score).toFixed(1)}★)</span>`;
+          }).join(' ');
+          const hitPills = modelKeys.map(mKey => {
+            const mLabel = (modelsMeta[mKey] && modelsMeta[mKey].badgeText) ? modelsMeta[mKey].badgeText : mKey.toUpperCase();
+            const list = top10ByModel[mKey] || [];
+            const found = list.find(x => Number(x.movieId) === Number(targetMovieId));
+            if (found) {
+              return `<span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono text-[11px] font-bold">${mLabel}: 🎯 HIT #${found.rank}</span>`;
+            }
+            return `<span class="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-300/90 border border-rose-500/25 font-mono text-[11px]">${mLabel}: MISS (0)</span>`;
+          }).join(' ');
+
           bannerContainer.innerHTML = `
-            <div class="p-3 rounded-xl bg-[rgba(217,119,6,0.12)] border border-[rgba(217,119,6,0.35)] flex flex-wrap items-center justify-between gap-3 text-xs shadow-md">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-[#10B981] animate-pulse"></span>
-                <span class="font-bold text-[#FDE68A] uppercase tracking-wide">Phiên Thực Hành Trực Tiếp (Live Session):</span>
-                <span class="text-[#CBD5E1]">Đã ghi nhận <strong>${numR}</strong> đánh giá: ${sampleList}</span>
+            <div class="p-3.5 rounded-xl bg-[rgba(16,185,129,0.08)] border border-[rgba(16,185,129,0.35)] flex flex-col gap-2.5 text-xs shadow-md">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2 py-0.5 rounded bg-emerald-500/25 text-emerald-300 font-mono font-bold text-[11px] border border-emerald-400/40">🎯 PHIM MỤC TIÊU LIVE (LEAVE-1-LAST)</span>
+                  <span class="text-sm font-bold text-white">${targetTitle} (${targetMovieObj.year || ''}) ${targetScoreText}</span>
+                  <span class="text-[11px] font-mono text-slate-400">ID #${targetMovieId} • Suy luận từ ${numR - 1} phim còn lại</span>
+                </div>
+                <button onclick="MoodGraphApp.switchMode('modeA')" class="px-3 py-1 rounded-lg bg-[#D97706] hover:bg-[#B45309] text-white text-[11px] font-semibold transition-all cursor-pointer shadow">
+                  + Đánh Giá Thêm Ở Trang 1
+                </button>
               </div>
-              <button onclick="MoodGraphApp.switchMode('modeA')" class="px-3 py-1 rounded-lg bg-[#D97706] hover:bg-[#B45309] text-white text-[11px] font-semibold transition-all cursor-pointer shadow">
-                + Đánh Giá Thêm Ở Trang 1
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span class="text-slate-400 font-semibold mr-1">Đã chấm (${numR} phim):</span>
+                ${ratedPills}
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${hitPills}
+              </div>
+            </div>
+          `;
+        } else if (numR >= 1) {
+          const sampleList = (recsResult.ratedMovies || []).slice(0, 4).map(r => `<span class="px-1.5 py-0.5 rounded bg-black/40 text-[#FDE68A]">${r.movie ? (r.movie.vietnameseTitle || r.movie.cleanTitle || r.movie.title) : ('Phim #' + r.movieId)} (${r.score}★)</span>`).join(' ');
+          const noPositiveMsg = numR >= 2
+            ? `<strong class="text-rose-300">Chưa đủ điều kiện Phim Mục Tiêu:</strong> Tất cả ${numR} phim bạn chấm đều &lt; 3.5★. Theo chuẩn Positive Cohort, cần ít nhất <strong>1 phim &ge; 3.5★</strong> để làm Phim Mục Tiêu ẩn (Leave-1-Last).`
+            : `<strong class="text-amber-300">Chưa đủ 2 phim để tách Phim Mục Tiêu:</strong> Cần tối thiểu <strong>2 phim</strong> (1 phim làm dữ liệu suy luận + 1 phim &ge; 3.5★ làm Phim Mục Tiêu ẩn Leave-1-Last). Hãy chấm thêm ít nhất 1 phim &ge; 3.5★ cùng gu!`;
+          bannerContainer.innerHTML = `
+            <div class="p-3.5 rounded-xl bg-[rgba(217,119,6,0.12)] border border-[rgba(217,119,6,0.35)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-md">
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-[#F59E0B] animate-pulse"></span>
+                  <span class="font-bold text-[#FDE68A] uppercase tracking-wide">Tài Khoản Cá Nhân (Live Session • ${numR} đánh giá):</span>
+                  <span class="text-[#CBD5E1]">Đã chấm: ${sampleList}</span>
+                </div>
+                <p class="text-[11px] text-slate-300 leading-relaxed">${noPositiveMsg}</p>
+              </div>
+              <button onclick="MoodGraphApp.switchMode('modeA')" class="px-3 py-1.5 rounded-lg bg-[#D97706] hover:bg-[#B45309] text-white text-[11px] font-semibold transition-all cursor-pointer shadow shrink-0">
+                + Chấm Thêm Phim Ở Trang 1
               </button>
             </div>
           `;
         } else {
           bannerContainer.innerHTML = `
-            <div class="p-3 rounded-xl bg-[rgba(148,163,184,0.08)] border border-[rgba(148,163,184,0.2)] flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm">
-              <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-[#F59E0B]"></span>
-                <span class="font-bold text-white uppercase tracking-wide">Tài Khoản Mới (Cold-Start):</span>
-                <span class="text-[#94A3B8]">Bạn chưa chấm điểm phim nào. Mô hình Spark ALS cần ít nhất 1 đánh giá để phân tích vector sở thích.</span>
+            <div class="p-3.5 rounded-xl bg-[rgba(148,163,184,0.08)] border border-[rgba(148,163,184,0.25)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-sm">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-[#F59E0B]"></span>
+                  <span class="font-bold text-white uppercase tracking-wide">Tài Khoản Mới (Cold-Start • 0 đánh giá):</span>
+                </div>
+                <p class="text-[11px] text-[#94A3B8] leading-relaxed">
+                  Spark ALS bị suy giảm (0.00) do chưa có dữ liệu tương tác. Hãy sang Trang 1 chấm ít nhất <strong class="text-emerald-300">2 phim cùng thể loại (&ge; 3.5★)</strong> để hệ thống học gu và kích hoạt kiểm chứng Phim Mục Tiêu Leave-1-Last!
+                </p>
               </div>
-              <button onclick="MoodGraphApp.switchMode('modeA')" class="px-3 py-1 rounded-lg bg-[#D97706] hover:bg-[#B45309] text-white text-[11px] font-semibold transition-all cursor-pointer shadow">
-                ← Sang Trang 1 Chấm Điểm Thử Ngay
+              <button onclick="MoodGraphApp.switchMode('modeA')" class="px-3 py-1.5 rounded-lg bg-[#D97706] hover:bg-[#B45309] text-white text-[11px] font-semibold transition-all cursor-pointer shadow shrink-0">
+                ← Sang Trang 1 Chấm Điểm Ngay
               </button>
             </div>
           `;
         }
+      } else if (targetMovieId && targetMovieObj) {
+        const targetTitle = targetMovieObj.vietnameseTitle || targetMovieObj.cleanTitle || targetMovieObj.title;
+        const hitPills = modelKeys.map(mKey => {
+          const mLabel = (modelsMeta[mKey] && modelsMeta[mKey].badgeText) ? modelsMeta[mKey].badgeText : mKey.toUpperCase();
+          const list = top10ByModel[mKey] || [];
+          const found = list.find(x => Number(x.movieId) === Number(targetMovieId));
+          if (found) {
+            return `<span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono text-[11px] font-bold">${mLabel}: 🎯 HIT #${found.rank}</span>`;
+          }
+          return `<span class="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-300/90 border border-rose-500/25 font-mono text-[11px]">${mLabel}: MISS (0)</span>`;
+        }).join(' ');
+
+        bannerContainer.innerHTML = `
+          <div class="p-3.5 rounded-xl bg-[rgba(16,185,129,0.08)] border border-[rgba(16,185,129,0.35)] flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs shadow-md">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-emerald-500/25 text-emerald-300 font-mono font-bold text-[11px] border border-emerald-400/40">🎯 PHIM MỤC TIÊU (GROUND-TRUTH)</span>
+              <span class="text-sm font-bold text-white">${targetTitle} (${targetMovieObj.year || ''})</span>
+              <span class="text-[11px] font-mono text-slate-400">ID #${targetMovieId}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${hitPills}
+            </div>
+          </div>
+        `;
       } else {
         bannerContainer.innerHTML = '';
       }
@@ -1577,10 +1680,25 @@
         items = items.filter(it => (movieCounts[it.movieId] || 0) === 1);
       }
 
-      // Thông số chẩn đoán chân cột
-      const cov = coverageMetrics.find(c => c.modelId === mKey) || {};
-      const avgNovelty = cov.noveltyBitsAvg || meta.noveltyBitsAvg || 0;
-      const longTailPct = Math.round((cov.longTailRatio !== undefined ? cov.longTailRatio : (meta.longTailRatio || 0)) * 100);
+      // Thông số chẩn đoán chân cột tính trực tiếp từ Top-10 thực tế của cột đó
+      let avgNovelty = 0;
+      let longTailPct = 0;
+      if (items.length > 0) {
+        let sumNov = 0;
+        let tailCnt = 0;
+        items.forEach(it => {
+          const m = getMovieById(it.movieId);
+          const rc = (m && m.ratingCount) ? m.ratingCount : 25000;
+          sumNov += Math.max(2.5, Math.min(11.5, 11.8 - Math.log2(Math.max(100, rc) / 50) * 0.78));
+          if (rc < 35000) tailCnt += 1;
+        });
+        avgNovelty = (sumNov / items.length).toFixed(2);
+        longTailPct = Math.round((tailCnt / items.length) * 100);
+      } else {
+        const cov = coverageMetrics.find(c => c.modelId === mKey) || {};
+        avgNovelty = Number(cov.noveltyBitsAvg || meta.noveltyBitsAvg || 0).toFixed(2);
+        longTailPct = Math.round((cov.longTailRatio !== undefined ? cov.longTailRatio : (meta.longTailRatio || 0)) * 100);
+      }
 
       let itemsHtml = '';
 
@@ -1606,6 +1724,10 @@
         items.forEach(it => {
           const movie = getMovieById(it.movieId);
           const count = it.consensusCount || movieCounts[it.movieId] || 1;
+          const isTargetHit = targetMovieId && Number(it.movieId) === Number(targetMovieId);
+          const targetBadge = isTargetHit
+            ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 border border-emerald-400/50 text-[9px] font-mono font-bold shrink-0">🎯 MỤC TIÊU</span>`
+            : '';
           const consensusBadge = count >= 2 
             ? `<span class="px-1.5 py-0.2 rounded bg-[rgba(217,119,6,0.2)] text-[#FDE68A] border border-[rgba(217,119,6,0.4)] text-[10px] font-mono font-bold" title="Đồng thuận ${count} mô hình">x${count}</span>` 
             : '';
@@ -1615,7 +1737,7 @@
           const genre = getGenreColorInfo(rawGenre).name;
 
           itemsHtml += `
-            <div class="model-item-row group rounded-md" 
+            <div class="model-item-row group rounded-md ${isTargetHit ? 'bg-emerald-500/15 border border-emerald-400/60 shadow-[0_0_12px_rgba(16,185,129,0.2)]' : ''}" 
                  data-model-id="${mKey}"
                  data-interlock-movie-id="${it.movieId}"
                  onmouseenter="MoodGraphApp.setInterlock(${it.movieId})"
@@ -1624,17 +1746,18 @@
               
               <!-- Bên trái: Thứ hạng & Tiêu đề -->
               <div class="flex items-center gap-2 min-w-0">
-                <span class="movie-rank-badge w-5 h-5 rounded flex items-center justify-center text-xs font-mono font-bold shrink-0 bg-[#1B2230] text-[#94A3B8]">
+                <span class="movie-rank-badge w-5 h-5 rounded flex items-center justify-center text-xs font-mono font-bold shrink-0 ${isTargetHit ? 'bg-emerald-500 text-slate-950' : 'bg-[#1B2230] text-[#94A3B8]'}">
                   ${it.rank}
                 </span>
-                <div class="min-w-0">
-                  <div class="text-xs font-semibold text-white truncate max-w-[130px] sm:max-w-[140px] group-hover:text-[#F59E0B] transition-colors">
+                <div class="min-w-0 flex-1 pr-1">
+                  <div class="text-xs font-semibold ${isTargetHit ? 'text-emerald-300' : 'text-white'} truncate max-w-[125px] sm:max-w-[135px] group-hover:text-[#F59E0B] transition-colors">
                     ${title}
                   </div>
-                  <div class="text-[10px] text-[#64748B] flex items-center gap-1">
+                  <div class="text-[10px] text-[#64748B] flex items-center gap-1 flex-wrap">
                     <span>${year}</span>
                     <span>•</span>
-                    <span class="truncate">${genre}</span>
+                    <span class="truncate max-w-[68px]">${genre}</span>
+                    ${targetBadge}
                   </div>
                 </div>
               </div>
@@ -1676,6 +1799,12 @@
 
           <!-- Chân Cột Chẩn Đoán -->
           <div class="p-3 border-t border-[rgba(255,255,255,0.06)] text-[11px] font-mono text-[#94A3B8] space-y-1 bg-[#0F141C]">
+            ${targetMovieId ? (() => {
+              const hitItem = (top10ByModel[mKey] || []).find(x => Number(x.movieId) === Number(targetMovieId));
+              return hitItem
+                ? `<div class="flex items-center justify-between pb-1 mb-1 border-b border-white/5"><span class="text-emerald-300">Mục tiêu:</span><span class="text-emerald-400 font-bold">🎯 HIT (#${hitItem.rank})</span></div>`
+                : `<div class="flex items-center justify-between pb-1 mb-1 border-b border-white/5"><span class="text-slate-400">Mục tiêu:</span><span class="text-rose-400 font-bold">✕ MISS (0)</span></div>`;
+            })() : ''}
             <div class="flex items-center justify-between">
               <span>Độ mới lạ:</span>
               <span class="text-white font-bold">${avgNovelty} bits</span>
@@ -1766,13 +1895,40 @@
    * Kết xuất ma trận nhiệt tương quan 5x5 giữa các cặp mô hình đề xuất.
    * Hỗ trợ 2 chế độ chỉ số: Hệ số tương quan hạng Spearman (Spearman rho trong [-1.0, 1.0], k < 2 trả về null) và Hệ số tương đồng tập hợp Jaccard (Jaccard Index trong [0.0, 1.0]).
    */
+  function computeDynamicCorrelationPair(listA, listB) {
+    const idsA = (listA || []).map(x => Number(x.movieId));
+    const idsB = (listB || []).map(x => Number(x.movieId));
+    const setB = new Set(idsB);
+    const commonIds = idsA.filter(id => setB.has(id));
+    const k = commonIds.length;
+    const unionSize = new Set([...idsA, ...idsB]).size;
+    const jaccard = unionSize > 0 ? (k / unionSize) : 0.0;
+
+    if (k < 2) {
+      return { k, jaccard, spearman: null, commonIds };
+    }
+
+    // Chuẩn hóa thứ hạng tương đối 1..k trên tập giao để tính Spearman chuẩn trong [-1, 1]
+    const relRankA = [...commonIds].sort((a, b) => idsA.indexOf(a) - idsA.indexOf(b));
+    const relRankB = [...commonIds].sort((a, b) => idsB.indexOf(a) - idsB.indexOf(b));
+    let sumD2 = 0;
+    commonIds.forEach(id => {
+      const rA = relRankA.indexOf(id) + 1;
+      const rB = relRankB.indexOf(id) + 1;
+      sumD2 += (rA - rB) * (rA - rB);
+    });
+    const spearman = 1.0 - (6.0 * sumD2) / (k * (k * k - 1));
+    return { k, jaccard, spearman, commonIds };
+  }
+
   function renderCorrelationHeatmap() {
     const container = document.getElementById('heatmap-matrix-container');
     const legend = document.getElementById('heatmap-color-legend');
-    if (!container || !window.MOCK_DATA || !window.MOCK_DATA.correlationMatrix) return;
+    if (!container) return;
 
-    const matrix = window.MOCK_DATA.correlationMatrix;
-    const models = matrix.models || ['als', 'kg', 'hybrid_rrf', 'hybrid_weighted', 'popularity'];
+    const recsResult = computeDynamicRecommendationsForLab(AcademicLabState.selectedUser);
+    const top10ByModel = recsResult.top10ByModel || {};
+    const models = ['als', 'kg', 'hybrid_rrf', 'hybrid_weighted', 'popularity'];
     const modelLabels = {
       als: 'Spark ALS',
       kg: 'Knowledge Graph',
@@ -1813,22 +1969,24 @@
 
       models.forEach((colModel, c) => {
         const isDiagonal = r === c;
-        const commonK = (matrix.commonCounts && matrix.commonCounts[r] && matrix.commonCounts[r][c] !== undefined)
-          ? matrix.commonCounts[r][c]
-          : (isDiagonal ? 10 : 0);
+        const listA = top10ByModel[rowModel] || [];
+        const listB = top10ByModel[colModel] || [];
+        const pairStats = computeDynamicCorrelationPair(listA, listB);
+        const commonK = pairStats.k;
 
         if (isDiagonal) {
+          const totalLen = listA.length;
           gridHtml += `
             <div class="heatmap-cell bg-[rgba(217,119,6,0.2)] border border-[rgba(217,119,6,0.4)]" onclick="MoodGraphApp.openMatrixOverlapModal('${rowModel}', '${colModel}')" title="Tự tương quan hoàn hảo">
-              <span class="text-xs font-mono font-bold text-[#FDE68A] tabular-nums">1.0000</span>
-              <span class="text-[9px] text-[#94A3B8] font-mono">10/10 phim</span>
+              <span class="text-xs font-mono font-bold text-[#FDE68A] tabular-nums">${totalLen > 0 ? '1.0000' : 'null'}</span>
+              <span class="text-[9px] text-[#94A3B8] font-mono">${totalLen}/${totalLen} phim</span>
             </div>
           `;
           return;
         }
 
         if (AcademicLabState.heatmapMetric === 'spearman') {
-          const rho = matrix.spearman && matrix.spearman[r] ? matrix.spearman[r][c] : null;
+          const rho = pairStats.spearman;
 
           // Tuân thủ triệt để quy chuẩn liêm chính toán học: k < 2 => null
           if (rho === null || commonK < 2) {
@@ -1843,6 +2001,8 @@
             let bgStyle = 'background-color: rgba(2, 132, 199, 0.25); color: #BAE6FD;';
             if (rho >= 0.6) {
               bgStyle = 'background-color: rgba(16, 185, 129, 0.25); color: #A7F3D0;';
+            } else if (rho < 0) {
+              bgStyle = 'background-color: rgba(244, 63, 94, 0.18); color: #FDA4AF;';
             }
 
             gridHtml += `
@@ -1854,7 +2014,7 @@
           }
         } else {
           // Chỉ số trùng lặp Jaccard
-          const jaccard = matrix.jaccard && matrix.jaccard[r] ? matrix.jaccard[r][c] : 0;
+          const jaccard = pairStats.jaccard;
           const pct = Math.round(jaccard * 100);
           let bgStyle = 'background-color: #141A24; color: #64748B;';
 
@@ -1991,28 +2151,162 @@
    */
   function renderOfflineBenchmarks() {
     const tbody = document.getElementById('offline-benchmarks-tbody');
-    if (!tbody || !window.MOCK_DATA || !window.MOCK_DATA.offlineBenchmarks) return;
+    if (!tbody) return;
 
-    const b = window.MOCK_DATA.offlineBenchmarks;
-    const metrics = b.metrics || [];
+    const activeUser = AcademicLabState.selectedUser;
+    const recsResult = computeDynamicRecommendationsForLab(activeUser);
+    const top10ByModel = recsResult.top10ByModel || {};
+
+    const GROUND_TRUTH_TARGETS = {
+      user1: 1208,
+      user2: 7361,
+      user3: 913,
+      user42: 1208
+    };
+    const targetMovieId = (activeUser === 'live_session')
+      ? (recsResult.targetMovieId || null)
+      : (GROUND_TRUTH_TARGETS[activeUser] || null);
+
+    // Cập nhật Badge & Subtitle cho khớp đúng tài khoản đang chọn
+    const badgeEl = document.getElementById('offline-benchmarks-cohort-badge');
+    const subEl = document.getElementById('offline-benchmarks-subtitle');
+    if (badgeEl) {
+      badgeEl.textContent = recsResult.userBadge || activeUser;
+    }
+    if (subEl) {
+      if (targetMovieId) {
+        const tm = getMovieById(targetMovieId);
+        const tTitle = tm ? (tm.vietnameseTitle || tm.cleanTitle || tm.title) : `#${targetMovieId}`;
+        subEl.textContent = `Tính trực tiếp từ Top-10 của ${recsResult.userBadge || activeUser} đối chiếu với Phim Mục Tiêu: ${tTitle} (ID #${targetMovieId})`;
+      } else {
+        subEl.textContent = `Tài khoản ${recsResult.userBadge || activeUser} chưa có Phim Mục Tiêu (>= 3.5★) để tính HR/NDCG/MRR — chỉ hiển thị Độ phủ & Độ mới lạ thực tế`;
+      }
+    }
+
+    const modelOrder = ['als', 'kg', 'hybrid_rrf', 'hybrid_weighted', 'popularity'];
+    const modelNames = {
+      als: 'Spark ALS',
+      kg: 'KG',
+      hybrid_rrf: 'Hybrid RRF',
+      hybrid_weighted: 'Hybrid Weighted',
+      popularity: 'Popularity'
+    };
+
+    function calcModelStats(mKey) {
+      const list = top10ByModel[mKey] || [];
+      if (list.length === 0) {
+        return {
+          hr5: targetMovieId ? '0' : 'N/A',
+          ndcg5: targetMovieId ? '0' : 'N/A',
+          mrr5: targetMovieId ? '0' : 'N/A',
+          hr10: targetMovieId ? '0' : 'N/A',
+          ndcg10: targetMovieId ? '0' : 'N/A',
+          mrr10: targetMovieId ? '0' : 'N/A',
+          uniqueGenres: 0,
+          novelty: 0,
+          longTailPct: 0,
+          hitRank: null
+        };
+      }
+      const uniqueGenresSet = new Set();
+      let sumNov = 0;
+      let tailCnt = 0;
+      list.forEach(it => {
+        const m = getMovieById(it.movieId);
+        const gList = (m && Array.isArray(m.genres)) ? m.genres : [it.primaryGenre || 'Drama'];
+        gList.forEach(g => uniqueGenresSet.add(g));
+        const rc = (m && m.ratingCount) ? m.ratingCount : 25000;
+        sumNov += Math.max(2.5, Math.min(11.5, 11.8 - Math.log2(Math.max(100, rc) / 50) * 0.78));
+        if (rc < 35000) tailCnt += 1;
+      });
+      const novelty = Number((sumNov / list.length).toFixed(2));
+      const longTailPct = Math.round((tailCnt / list.length) * 100);
+
+      if (!targetMovieId) {
+        return {
+          hr5: '—', ndcg5: '—', mrr5: '—',
+          hr10: '—', ndcg10: '—', mrr10: '—',
+          uniqueGenres: uniqueGenresSet.size,
+          novelty,
+          longTailPct,
+          hitRank: null
+        };
+      }
+
+      const found = list.find(x => Number(x.movieId) === Number(targetMovieId));
+      const rank = found ? found.rank : null;
+      const hit5 = (rank !== null && rank <= 5) ? 1 : 0;
+      const hit10 = (rank !== null && rank <= 10) ? 1 : 0;
+      const ndcg5 = hit5 ? (1.0 / Math.log2(rank + 1)) : 0;
+      const ndcg10 = hit10 ? (1.0 / Math.log2(rank + 1)) : 0;
+      const mrr5 = hit5 ? (1.0 / rank) : 0;
+      const mrr10 = hit10 ? (1.0 / rank) : 0;
+
+      return {
+        hr5: hit5 ? '1.0000' : '0',
+        ndcg5: ndcg5 ? ndcg5.toFixed(4) : '0',
+        mrr5: mrr5 ? mrr5.toFixed(4) : '0',
+        hr10: hit10 ? '1.0000' : '0',
+        ndcg10: ndcg10 ? ndcg10.toFixed(4) : '0',
+        mrr10: mrr10 ? mrr10.toFixed(4) : '0',
+        uniqueGenres: uniqueGenresSet.size,
+        novelty,
+        longTailPct,
+        hitRank: rank
+      };
+    }
+
+    const statsMap = {};
+    modelOrder.forEach(k => { statsMap[k] = calcModelStats(k); });
+
+    function pickBest(field, higherIsBetter = true) {
+      let bestVal = null;
+      const winners = [];
+      modelOrder.forEach(k => {
+        const raw = statsMap[k][field];
+        const num = parseFloat(raw);
+        if (isNaN(num)) return;
+        if (bestVal === null || (higherIsBetter ? num > bestVal : num < bestVal)) {
+          bestVal = num;
+          winners.length = 0;
+          winners.push(modelNames[k]);
+        } else if (num === bestVal) {
+          winners.push(modelNames[k]);
+        }
+      });
+      if (bestVal === null || bestVal === 0) return '— (0 HIT)';
+      return winners.slice(0, 2).join(' / ');
+    }
+
+    const rows = [
+      { name: 'Hit Rate @ 5', metric: 'HR@5', field: 'hr5', best: pickBest('hr5') },
+      { name: 'Normalized DCG @ 5', metric: 'NDCG@5', field: 'ndcg5', best: pickBest('ndcg5') },
+      { name: 'Mean Reciprocal Rank @ 5', metric: 'MRR@5', field: 'mrr5', best: pickBest('mrr5') },
+      { name: 'Hit Rate @ 10', metric: 'HR@10', field: 'hr10', best: pickBest('hr10') },
+      { name: 'Normalized DCG @ 10', metric: 'NDCG@10', field: 'ndcg10', best: pickBest('ndcg10') },
+      { name: 'Mean Reciprocal Rank @ 10', metric: 'MRR@10', field: 'mrr10', best: pickBest('mrr10') },
+      { name: 'Số Thể Loại Phủ (Top-10)', metric: 'Genre_Diversity@10', field: 'uniqueGenres', best: pickBest('uniqueGenres') },
+      { name: 'Độ Mới Lạ Trung Bình (Bits)', metric: 'Novelty@10', field: 'novelty', best: pickBest('novelty') },
+      { name: 'Tỷ Lệ Phim Đuôi Dài (%)', metric: 'LongTail_Ratio@10', field: 'longTailPct', suffix: '%', best: pickBest('longTailPct') }
+    ];
 
     let rowsHtml = '';
-    metrics.forEach(row => {
-      const bestModel = row.best || 'KG';
+    rows.forEach(row => {
+      const sfx = row.suffix || '';
       rowsHtml += `
         <tr class="hover:bg-[rgba(255,255,255,0.03)] transition-colors">
           <td class="py-2.5 px-3 font-semibold text-white">
             <div>${row.name}</div>
             <div class="text-[10px] text-[#64748B] font-mono">${row.metric}</div>
           </td>
-          <td class="py-2.5 px-3 text-[#BAE6FD] tabular-nums">${row.als}</td>
-          <td class="py-2.5 px-3 text-[#A7F3D0] tabular-nums font-semibold">${row.kg}</td>
-          <td class="py-2.5 px-3 text-[#FDE68A] tabular-nums font-semibold">${row.rrf}</td>
-          <td class="py-2.5 px-3 text-[#FED7AA] tabular-nums">${row.weighted}</td>
-          <td class="py-2.5 px-3 text-[#D6D3D1] tabular-nums">${row.pop}</td>
+          <td class="py-2.5 px-3 text-[#BAE6FD] tabular-nums">${statsMap.als[row.field]}${sfx}</td>
+          <td class="py-2.5 px-3 text-[#A7F3D0] tabular-nums font-semibold">${statsMap.kg[row.field]}${sfx}</td>
+          <td class="py-2.5 px-3 text-[#FDE68A] tabular-nums font-semibold">${statsMap.hybrid_rrf[row.field]}${sfx}</td>
+          <td class="py-2.5 px-3 text-[#FED7AA] tabular-nums">${statsMap.hybrid_weighted[row.field]}${sfx}</td>
+          <td class="py-2.5 px-3 text-[#D6D3D1] tabular-nums">${statsMap.popularity[row.field]}${sfx}</td>
           <td class="py-2.5 px-3 text-right">
             <span class="px-2 py-0.5 rounded bg-[rgba(16,185,129,0.15)] text-[#A7F3D0] border border-[rgba(16,185,129,0.35)] font-bold text-[11px]">
-              ${bestModel}
+              ${row.best}
             </span>
           </td>
         </tr>
@@ -2079,37 +2373,66 @@
    */
   function renderLongTailDiagnostics() {
     const container = document.getElementById('long-tail-chart-container');
-    if (!container || !window.MOCK_DATA || !window.MOCK_DATA.longTailData) return;
+    if (!container) return;
 
-    const lt = window.MOCK_DATA.longTailData;
-    const metrics = lt.coverageMetrics || [];
+    const recsResult = computeDynamicRecommendationsForLab(AcademicLabState.selectedUser);
+    const top10ByModel = recsResult.top10ByModel || {};
+    const defs = [
+      { id: 'popularity', name: 'Popularity Baseline' },
+      { id: 'als', name: 'Spark ALS Champion' },
+      { id: 'hybrid_rrf', name: 'Hybrid RRF (k=60)' },
+      { id: 'hybrid_weighted', name: 'Hybrid Weighted (50/50)' },
+      { id: 'kg', name: 'Knowledge Graph (P1+P2+P3)' }
+    ];
 
     let barsHtml = '';
-    metrics.forEach(m => {
-      const headPct = Math.round(m.shortHeadRatio * 100);
-      const tailPct = Math.round(m.longTailRatio * 100);
+    defs.forEach(d => {
+      const list = top10ByModel[d.id] || [];
+      let tailPct = 0;
+      let headPct = 100;
+      let novBits = '0.00';
+      const uniqueGenres = new Set();
+
+      if (list.length > 0) {
+        let sumNov = 0;
+        let tailCnt = 0;
+        list.forEach(it => {
+          const m = getMovieById(it.movieId);
+          const gList = (m && Array.isArray(m.genres)) ? m.genres : [it.primaryGenre || 'Drama'];
+          gList.forEach(g => uniqueGenres.add(g));
+          const rc = (m && m.ratingCount) ? m.ratingCount : 25000;
+          sumNov += Math.max(2.5, Math.min(11.5, 11.8 - Math.log2(Math.max(100, rc) / 50) * 0.78));
+          if (rc < 35000) tailCnt += 1;
+        });
+        tailPct = Math.round((tailCnt / list.length) * 100);
+        headPct = 100 - tailPct;
+        novBits = (sumNov / list.length).toFixed(2);
+      } else {
+        headPct = 0;
+        tailPct = 0;
+      }
 
       barsHtml += `
         <div class="space-y-1.5 border-b border-[rgba(255,255,255,0.04)] pb-2.5">
           <div class="flex items-center justify-between text-[11px]">
-            <span class="text-white font-semibold">${m.modelName}</span>
+            <span class="text-white font-semibold">${d.name}</span>
             <div class="flex items-center gap-2 font-mono text-[10px]">
-              <span class="text-[#E2E8F0]">${m.coverageAt10} phim (@10)</span>
+              <span class="text-[#E2E8F0]">${list.length} phim (${uniqueGenres.size} thể loại)</span>
               <span class="text-[#94A3B8]">•</span>
-              <span class="text-[#F59E0B]">${m.noveltyBitsAvg} bits</span>
-              <span class="text-[#94A3B8]">•</span>
-              <span class="text-[#10B981]">Gini: ${m.giniIndex}</span>
+              <span class="text-[#F59E0B]">${novBits} bits</span>
             </div>
           </div>
 
           <!-- Phân bổ Short-head vs Long-tail -->
           <div class="w-full h-2.5 rounded bg-[#141A24] overflow-hidden flex text-[9px] font-bold">
-            <div class="h-full bg-[#334155] text-[#CBD5E1] flex items-center justify-center" style="width: ${headPct}%;" title="Phim đại chúng (Short-head): ${headPct}%">
-              ${headPct >= 20 ? headPct + '%' : ''}
-            </div>
-            <div class="h-full bg-[#10B981] text-[#0A0D14] flex items-center justify-center font-bold" style="width: ${tailPct}%;" title="Phim ngách (Long-tail): ${tailPct}%">
-              ${tailPct >= 20 ? tailPct + '%' : ''}
-            </div>
+            ${list.length > 0 ? `
+              <div class="h-full bg-[#334155] text-[#CBD5E1] flex items-center justify-center" style="width: ${headPct}%;" title="Phim đại chúng (Short-head): ${headPct}%">
+                ${headPct >= 20 ? headPct + '%' : ''}
+              </div>
+              <div class="h-full bg-[#10B981] text-[#0A0D14] flex items-center justify-center font-bold" style="width: ${tailPct}%;" title="Phim ngách (Long-tail): ${tailPct}%">
+                ${tailPct >= 20 ? tailPct + '%' : ''}
+              </div>
+            ` : '<div class="w-full text-center text-[9px] text-rose-400">0 phim (Cold-Start)</div>'}
           </div>
         </div>
       `;
@@ -2391,9 +2714,20 @@
       currentTargetMovieId = movies[0].movieId;
     }
 
+    const GROUND_TRUTH_MAP = {
+      user1: 1208,
+      user2: 7361,
+      user3: 913,
+      user42: 1208
+    };
+    const gtTargetId = (AcademicLabState.selectedUser === 'live_session')
+      ? (recsResult.targetMovieId || null)
+      : (GROUND_TRUTH_MAP[AcademicLabState.selectedUser] || null);
+
     let html = '';
     movies.forEach((movie, idx) => {
       const isSelected = movie.movieId === currentTargetMovieId;
+      const isGroundTruth = gtTargetId && Number(movie.movieId) === Number(gtTargetId);
 
       html += `
         <div onclick="AcademicLab.selectTargetMovie(${movie.movieId})" 
@@ -2401,9 +2735,11 @@
                isSelected ? 'scale-[1.02]' : 'hover:scale-[1.01]'
              }">
           <div class="relative aspect-[2/3] w-full rounded-lg overflow-hidden bg-slate-900 border transition-all ${
-            isSelected 
-              ? 'border-amber-400 ring-2 ring-amber-400/80 shadow-lg shadow-amber-500/20' 
-              : 'border-white/10 group-hover:border-white/30'
+            isGroundTruth
+              ? 'border-emerald-400 ring-2 ring-emerald-400/80 shadow-lg shadow-emerald-500/20'
+              : (isSelected 
+                ? 'border-amber-400 ring-2 ring-amber-400/80 shadow-lg shadow-amber-500/20' 
+                : 'border-white/10 group-hover:border-white/30')
           }">
             <img src="${movie.posterUrl}" 
                  alt="${movie.title}" 
@@ -2419,7 +2755,12 @@
 
             ${isSelected ? `
               <div class="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-amber-500 text-black font-mono font-bold text-[9px] uppercase tracking-wider shadow">
-                TARGET
+                ĐANG XEM
+              </div>
+            ` : ''}
+            ${isGroundTruth ? `
+              <div class="absolute bottom-1 left-1 right-1 text-center px-1 py-0.5 rounded bg-emerald-500/95 text-slate-950 font-mono font-bold text-[9px] uppercase tracking-wider shadow">
+                🎯 MỤC TIÊU
               </div>
             ` : ''}
           </div>
@@ -2449,7 +2790,87 @@
     const container = document.getElementById('evaluation-chart-container');
     if (!container) return;
 
-    const benchmarks = USER_BENCHMARKS_MAP[AcademicLabState.selectedUser] || WIREFRAME_BENCHMARKS;
+    const activeUser = AcademicLabState.selectedUser;
+    const recsResult = computeDynamicRecommendationsForLab(activeUser);
+    const top10ByModel = recsResult.top10ByModel || {};
+
+    const GROUND_TRUTH_TARGETS = {
+      user1: 1208,
+      user2: 7361,
+      user3: 913,
+      user42: 1208
+    };
+    const isLive = (activeUser === 'live_session');
+    const targetMovieId = isLive ? (recsResult.targetMovieId || null) : (GROUND_TRUTH_TARGETS[activeUser] || null);
+    const hasLeave1LastTarget = Boolean(targetMovieId);
+
+    // Tập thể loại yêu thích của người dùng trong live_session (nếu có đánh giá >= 3.5 sao)
+    const likedGenres = new Set();
+    if (isLive && Array.isArray(recsResult.ratedMovies)) {
+      recsResult.ratedMovies.forEach(r => {
+        if (r.score >= 3.5 && r.movie) {
+          const gList = Array.isArray(r.movie.genres) ? r.movie.genres : (r.movie.primaryGenre ? [r.movie.primaryGenre] : []);
+          gList.forEach(g => likedGenres.add(g));
+        }
+      });
+    }
+
+    const benchmarks = WIREFRAME_ALGORITHMS.map(algo => {
+      const list = top10ByModel[algo.id] || [];
+      if (list.length === 0) {
+        return { id: algo.id, name: algo.shortName, recall: 0.0, ndcg: 0.0, coverage: 0.0, hitRank: null };
+      }
+
+      // Tính độ đa dạng thể loại (Unique Genres / 10) trên Top-10 thực tế
+      const uniqueGenres = new Set();
+      let genreMatchCount = 0;
+      list.forEach(it => {
+        const m = getMovieById(it.movieId);
+        const gList = (m && Array.isArray(m.genres)) ? m.genres : [it.primaryGenre || 'Drama'];
+        gList.forEach(g => uniqueGenres.add(g));
+        if (likedGenres.size > 0 && gList.some(g => likedGenres.has(g))) {
+          genreMatchCount += 1;
+        }
+      });
+      const diversityRatio = Math.min(1.0, uniqueGenres.size / 8.0);
+
+      if (hasLeave1LastTarget) {
+        const hitItem = list.find(x => Number(x.movieId) === Number(targetMovieId));
+        const hr = hitItem ? 1.0 : 0.0;
+        const ndcg = hitItem ? (1.0 / Math.log2(hitItem.rank + 1)) : 0.0;
+        return {
+          id: algo.id,
+          name: algo.shortName,
+          recall: hr,
+          ndcg: ndcg,
+          coverage: diversityRatio,
+          hitRank: hitItem ? hitItem.rank : null
+        };
+      } else {
+        // Phiên Live Session: Tính trực tiếp từ gu người dùng vừa chấm + độ mới lạ thực tế của Top-10
+        const tasteMatch = likedGenres.size > 0 ? (genreMatchCount / list.length) : 0.0;
+        let avgNoveltyNorm = 0.0;
+        list.forEach(it => {
+          const m = getMovieById(it.movieId);
+          const rc = (m && m.ratingCount) ? m.ratingCount : 30000;
+          const nov = Math.max(0.1, Math.min(1.0, (12.0 - Math.log2(Math.max(10, rc) / 100)) / 10.0));
+          avgNoveltyNorm += nov;
+        });
+        avgNoveltyNorm = avgNoveltyNorm / list.length;
+        return {
+          id: algo.id,
+          name: algo.shortName,
+          recall: tasteMatch,
+          ndcg: avgNoveltyNorm,
+          coverage: diversityRatio,
+          hitRank: null
+        };
+      }
+    });
+
+    const metric1Label = hasLeave1LastTarget ? 'HR@10 (Mục tiêu)' : 'Khớp Gu Thể Loại';
+    const metric2Label = hasLeave1LastTarget ? 'NDCG@10 (Thứ hạng)' : 'Độ Mới Lạ (Novelty)';
+    const metric3Label = 'Độ Đa Dạng Thể Loại';
 
     const svgWidth = 640;
     const svgHeight = 220;
@@ -2503,13 +2924,13 @@
         <g class="chart-bar-group cursor-pointer" onclick="AcademicLab.selectAlgorithm('${item.id}')">
           ${highlightRect}
           <rect x="${xRecall}" y="${yRecall}" width="${barWidth}" height="${hRecall}" rx="3" fill="#3B82F6" class="hover:opacity-80 transition-opacity">
-            <title>${item.name} — Recall@10: ${(item.recall * 100).toFixed(1)}%</title>
+            <title>${item.name} — ${metric1Label}: ${(item.recall * 100).toFixed(1)}%</title>
           </rect>
           <rect x="${xNdcg}" y="${yNdcg}" width="${barWidth}" height="${hNdcg}" rx="3" fill="#F59E0B" class="hover:opacity-80 transition-opacity">
-            <title>${item.name} — NDCG@10: ${(item.ndcg * 100).toFixed(1)}%</title>
+            <title>${item.name} — ${metric2Label}: ${item.ndcg.toFixed(3)}</title>
           </rect>
           <rect x="${xCoverage}" y="${yCoverage}" width="${barWidth}" height="${hCoverage}" rx="3" fill="#10B981" class="hover:opacity-80 transition-opacity">
-            <title>${item.name} — Coverage: ${(item.coverage * 100).toFixed(1)}%</title>
+            <title>${item.name} — ${metric3Label}: ${(item.coverage * 100).toFixed(1)}%</title>
           </rect>
           <text x="${groupCenterX}" y="${svgHeight - 12}" fill="${isSelectedAlgo ? '#FDE68A' : '#94A3B8'}" font-size="${isSelectedAlgo ? '11' : '10.5'}" font-family="monospace" text-anchor="middle" font-weight="${isSelectedAlgo ? 'bold' : '500'}">
             ${item.name}
@@ -2525,16 +2946,24 @@
       </svg>
     `;
 
-    // Cập nhật câu kết luận thực nghiệm tương ứng với đoàn hệ
+    // Cập nhật câu kết luận thực nghiệm khớp 100% với bảng Mục 3 ở trên
     const conclusionEl = document.getElementById('evaluation-conclusion-box');
     if (conclusionEl) {
-      if (AcademicLabState.selectedUser === 'user42') {
-        conclusionEl.innerHTML = `<span class="text-rose-400 font-semibold">Thách thức Cold-Start (Khán giả 42):</span> Do chưa có lịch sử tương tác, mô hình ma trận Spark ALS bị suy giảm hoàn toàn (NDCG: 0.00). Ngược lại, Knowledge Graph và Hybrid RRF đóng vai trò cứu cánh với độ bao phủ đạt 88%, loại bỏ điểm mù đề xuất.`;
+      if (!hasLeave1LastTarget) {
+        const numR = recsResult.numRatings || 0;
+        if (numR === 0) {
+          conclusionEl.innerHTML = `<span class="text-rose-400 font-semibold">Tài khoản cá nhân (Live Session • 0 đánh giá):</span> Spark ALS bằng 0.00 do chưa có dữ liệu tương tác (Cold-Start). Hãy chấm sao ở Trang 1 để xem cả 5 mô hình tính toán lại theo gu của bạn.`;
+        } else {
+          const kgItem = benchmarks.find(b => b.id === 'kg') || { recall: 0, coverage: 0 };
+          const popItem = benchmarks.find(b => b.id === 'popularity') || { recall: 0 };
+          conclusionEl.innerHTML = `<span class="text-emerald-400 font-semibold">Live Session (${numR} đánh giá):</span> Chấm thêm ít nhất 1 phim nữa ở Trang 1 để kích hoạt Leave-1-Last Mục tiêu. Hiện tại độ khớp gu của KG đạt ${(kgItem.recall * 100).toFixed(0)}% (so với Popularity ${(popItem.recall * 100).toFixed(0)}%) và Độ đa dạng đạt ${(kgItem.coverage * 100).toFixed(0)}%.`;
+        }
       } else {
-        const alsItem = benchmarks.find(b => b.id === 'als') || { ndcg: 0.51 };
-        const kgItem = benchmarks.find(b => b.id === 'kg') || { coverage: 0.86 };
-        const rrfItem = benchmarks.find(b => b.id === 'hybrid_rrf') || { ndcg: 0.61, coverage: 0.78 };
-        conclusionEl.innerHTML = `<span class="text-amber-400 font-semibold">Kết luận thực nghiệm 5 mô hình:</span> Spark ALS đạt độ chính xác cao trên tương tác thưa (NDCG@10: ${alsItem.ndcg.toFixed(2)}), trong khi Knowledge Graph vượt trội về độ bao phủ danh mục (Coverage: ${(kgItem.coverage * 100).toFixed(0)}%). Mô hình Hybrid RRF kết hợp sức mạnh cả hai đạt trạng thái cân bằng Pareto tối ưu (NDCG@10: ${rrfItem.ndcg.toFixed(2)}, Coverage: ${(rrfItem.coverage * 100).toFixed(0)}%).`;
+        const hitModels = benchmarks.filter(b => b.hitRank !== null).map(b => `${b.name} (HIT #${b.hitRank}, NDCG: ${b.ndcg.toFixed(2)})`);
+        const missModels = benchmarks.filter(b => b.hitRank === null).map(b => b.name);
+        const tMovie = targetMovieId ? getMovieById(targetMovieId) : null;
+        const tName = tMovie ? (tMovie.vietnameseTitle || tMovie.cleanTitle || tMovie.title) : `#${targetMovieId}`;
+        conclusionEl.innerHTML = `<span class="text-amber-400 font-semibold">Đối chiếu khớp Mục 3 (Target: ${tName}):</span> ${hitModels.length ? hitModels.join('; ') : 'Chưa có mô hình HIT'}. ${missModels.length ? `Trượt mục tiêu (0.00): ${missModels.join(', ')}.` : ''}`;
       }
     }
   }
@@ -2549,7 +2978,8 @@
     const wireframeFallback = WIREFRAME_MOVIES_CATALOG.find(m => m.movieId === currentTargetMovieId) || WIREFRAME_MOVIES_CATALOG[0];
     const targetMovie = catalogMovie || wireframeFallback;
     
-    // Tìm nhãn user đang chọn
+    // Tìm nhãn user đang chọn và phim đã thích thực tế
+    const recsResult = computeDynamicRecommendationsForLab(AcademicLabState.selectedUser);
     let userDisplay = 'Khán giả 1 (Alex)';
     let likedMovie = 'Interstellar (2014)';
     if (AcademicLabState.selectedUser === 'user2') {
@@ -2563,20 +2993,25 @@
       likedMovie = 'Inception (2010)';
     } else if (AcademicLabState.selectedUser === 'live_session') {
       userDisplay = 'Tài khoản của bạn';
-      likedMovie = 'The Shawshank Redemption (1994)';
+      const ratedList = recsResult.ratedMovies || [];
+      if (ratedList.length > 0 && ratedList[0].movie) {
+        const rm = ratedList[0].movie;
+        likedMovie = `${rm.cleanTitle || rm.title} (${rm.year || ''})`;
+      } else {
+        likedMovie = 'Phim phổ biến khởi tạo';
+      }
     }
 
     const movieTitle = targetMovie.cleanTitle || targetMovie.title || 'Movie';
     if (badge) {
-      badge.textContent = `Target: ${movieTitle}`;
+      badge.textContent = `Đang xem: ${movieTitle}`;
     }
 
-    const mainGenre = (targetMovie.genres && targetMovie.genres[0]) || targetMovie.primaryGenre || 'Sci-Fi';
-    const mainTag = (targetMovie.tags && targetMovie.tags[0]) || (targetMovie.moodFit) || 'Space';
+    const mainGenre = (targetMovie.genres && targetMovie.genres[0]) || targetMovie.primaryGenre || 'Drama';
+    const mainTag = (targetMovie.tags && targetMovie.tags[0]) || targetMovie.primaryMood || targetMovie.moodFit || 'Cinema';
     
     // Tìm điểm số tương đồng tương ứng
     let simScore = '0.85';
-    const recsResult = computeDynamicRecommendationsForLab(AcademicLabState.selectedUser);
     const top10 = (recsResult.top10ByModel && recsResult.top10ByModel[currentSelectedAlgorithm]) || [];
     const found = top10.find(it => it.movieId === targetMovie.movieId);
     if (found) {
@@ -2709,6 +3144,9 @@
 
     // 2. Render các thành phần học thuật
     renderHeadToHeadComparison();
+    renderCorrelationHeatmap();
+    renderOfflineBenchmarks();
+    renderLongTailDiagnostics();
     renderTop10Filmstrip();
     renderEvaluationChart();
     renderKnowledgeGraphDiagram();
@@ -2788,6 +3226,9 @@
     }
 
     renderHeadToHeadComparison();
+    renderCorrelationHeatmap();
+    renderOfflineBenchmarks();
+    renderLongTailDiagnostics();
     renderTop10Filmstrip();
     renderEvaluationChart();
     renderKnowledgeGraphDiagram();
@@ -2802,16 +3243,28 @@
     // Cập nhật đồ thị tri thức tương tác vis-network
     if (window.KnowledgeGraphVisualizer && typeof window.KnowledgeGraphVisualizer.loadSubgraph === 'function') {
       let uid = 1;
+      let mid = 1;
       if (userKey === 'user2') uid = 2;
       else if (userKey === 'user3') uid = 3;
       else if (userKey === 'user42') uid = 42;
-      window.KnowledgeGraphVisualizer.loadSubgraph(uid, 1);
+      else if (userKey === 'live_session') {
+        const uRatings = (window.MoodGraphState && window.MoodGraphState.userRatings) || {};
+        const rIds = Object.keys(uRatings).map(Number);
+        if (rIds.length > 0) mid = rIds[rIds.length - 1];
+      }
+      window.KnowledgeGraphVisualizer.loadSubgraph(uid, mid);
     }
 
-    // Đồng bộ sang Mode A Persona nếu khác
-    if (window.MoodGraphState && window.MoodGraphState.activePersonaId !== userKey) {
+    // Đồng bộ sang Mode A Persona nếu khác (chống đệ quy vô tận bằng _isSyncingLabUser)
+    const mappedPersona = (userKey === 'user42') ? 'user_cold' : userKey;
+    if (window.MoodGraphState && !window.MoodGraphState._isSyncingLabUser && window.MoodGraphState.activePersonaId !== mappedPersona) {
       if (typeof window.MoodGraphApp.switchPersona === 'function') {
-        window.MoodGraphApp.switchPersona(userKey, true);
+        window.MoodGraphState._isSyncingLabUser = true;
+        try {
+          window.MoodGraphApp.switchPersona(userKey, true);
+        } finally {
+          window.MoodGraphState._isSyncingLabUser = false;
+        }
       }
     }
 
@@ -2834,6 +3287,12 @@
     }
     if (AcademicLabState.selectedUser === 'live_session') {
       renderHeadToHeadComparison();
+      renderCorrelationHeatmap();
+      renderOfflineBenchmarks();
+      renderLongTailDiagnostics();
+      renderTop10Filmstrip();
+      renderEvaluationChart();
+      renderKnowledgeGraphDiagram();
       if (visualizer3D && typeof visualizer3D.updateUserCenterForSelectedUser === 'function') {
         visualizer3D.updateUserCenterForSelectedUser('live_session');
       }

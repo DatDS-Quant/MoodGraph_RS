@@ -161,7 +161,6 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
             <option value="user1" class="bg-[#0B101B] text-slate-200 py-1">Alex Turner (Nghệ Thuật)</option>
             <option value="user2" class="bg-[#0B101B] text-slate-200 py-1">Elena / Sarah (Sci-Fi)</option>
             <option value="user3" class="bg-[#0B101B] text-slate-200 py-1">Marcus Vance (Hành Động)</option>
-            <option value="user42" class="bg-[#0B101B] text-slate-200 py-1">Khán giả 42 (Cold-Start)</option>
             <option value="live_session" id="opt-header-live" class="bg-[#0B101B] text-amber-300 py-1">🎬 Bạn (Live Session)</option>
           </select>
           
@@ -169,6 +168,19 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
             <path d="M6 9l6 6 6-6"></path>
           </svg>
         </div>
+
+        <!-- Nút Reset Đánh Giá để test lại nhiều kịch bản từ đầu -->
+        <button type="button"
+                id="header-reset-ratings-btn"
+                onclick="MoodGraphApp.resetCurrentUserRatings()"
+                class="flex items-center gap-1.5 h-9 px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 hover:border-rose-500/45 text-xs font-medium text-rose-300 hover:text-rose-200 transition-all shrink-0 cursor-pointer"
+                title="Xóa toàn bộ đánh giá của tài khoản hiện tại để test lại từ đầu">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+          <span class="hidden md:inline">Reset</span>
+        </button>
 
       </div>
 
@@ -259,17 +271,6 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
             <div class="text-left min-w-0">
               <div class="leading-tight font-semibold truncate">Marcus Vance</div>
               <div class="text-[10px] text-slate-400 truncate">Phim Đen Tội Phạm</div>
-            </div>
-          </button>
-
-          <!-- Nút Khán giả 42: Khán giả mới Cold-Start -->
-          <button onclick="MoodGraphApp.switchPersona('user_cold')" 
-                  id="btn-persona-user-cold" 
-                  class="persona-btn px-3.5 py-2 rounded-lg text-xs font-medium flex items-center gap-2.5 bg-white/[0.03] text-[#94A3B8] hover:text-white border border-white/10 hover:border-white/20 transition-all">
-            <span class="w-6 h-6 rounded-full bg-white/5 flex items-center justify-center text-[11px] font-bold text-slate-400 shrink-0">0</span>
-            <div class="text-left min-w-0">
-              <div class="leading-tight font-semibold truncate">Khán Giả Mới</div>
-              <div class="text-[10px] text-slate-400 truncate">0 tương tác (Cold-Start)</div>
             </div>
           </button>
 
@@ -651,7 +652,6 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
                 <option value="user1">Khán giả 1 (Alex Turner • Gu Nghệ Thuật)</option>
                 <option value="user2">Khán giả 2 (Sarah Jenkins • Khoa Học Viễn Tưởng)</option>
                 <option value="user3">Khán giả 3 (Marcus Vance • Phim Đen Tội Phạm)</option>
-                <option value="user42">Khán giả 42 (Cold-Start • Chưa Có Lịch Sử)</option>
               </select>
             </div>
 
@@ -936,14 +936,14 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
           <div>
             <h2 class="text-lg font-medium text-white flex items-center gap-2 font-serif">
               <span class="w-2 h-2 rounded-full bg-[#10B981]"></span>
-              Bảng Chỉ Số Kiểm Chuẩn Ngoại Tuyến (Offline Benchmarks)
+              Bảng Chỉ Số Kiểm Chuẩn Thực Nghiệm (Theo Tài Khoản Đang Chọn)
             </h2>
-            <p class="text-xs text-[#94A3B8]">
-              Đo lường trên đoàn hệ 132 người dùng có đánh giá tích cực theo phân rã thời gian (Temporal Leave-1-Last Split)
+            <p id="offline-benchmarks-subtitle" class="text-xs text-[#94A3B8]">
+              Đối chiếu khớp 100% các chỉ số HR@K, NDCG@K, MRR@K, Coverage và Độ mới lạ từ kết quả 5 thuật toán ở Mục 3
             </p>
           </div>
-          <span class="px-2.5 py-1 rounded bg-[#0B0F14] border border-[rgba(255,255,255,0.08)] text-xs font-mono text-[#F59E0B]">
-            Đoàn hệ: 132 Khán giả
+          <span id="offline-benchmarks-cohort-badge" class="px-2.5 py-1 rounded bg-[#0B0F14] border border-[rgba(255,255,255,0.08)] text-xs font-mono text-[#F59E0B] shrink-0">
+            Khán giả đang chọn
           </span>
         </div>
 
@@ -1073,7 +1073,6 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
                       <option value="user1" selected>Khán giả 1 (Alex Turner • Gu Nghệ Thuật)</option>
                       <option value="user2">Khán giả 2 (Elena Rostova • Gu Sci-Fi / Logic)</option>
                       <option value="user3">Khán giả 3 (Marcus Vance • Gu Hành Động / Blockbuster)</option>
-                      <option value="user42">Khán giả 42 (Cold-Start User • Chưa có lịch sử)</option>
                       <option value="live_session" id="opt-block6-live">🎬 Tài khoản của bạn (Live Session)</option>
                     </select>
                     <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-slate-400">
