@@ -177,3 +177,23 @@ def test_06_imputation_strategy_adversarial_differences():
     assert order_zero != order_source
 
 
+def test_popularity_kg_rrf_fusion():
+    """Kiểm tra hàm dung hợp đối chứng Popularity + KG theo RRF (k=60)."""
+    from recommender.hybrid.fusion import popularity_kg_rrf_fusion
+
+    pop = [
+        {"movieId": 10, "raw_score": 50000.0, "rank": 1},
+        {"movieId": 20, "raw_score": 40000.0, "rank": 2},
+    ]
+    kg = [
+        {"movieId": 20, "raw_score": 0.9, "rank": 1},
+        {"movieId": 30, "raw_score": 0.8, "rank": 2},
+    ]
+    fused = popularity_kg_rrf_fusion(candidates_popularity=pop, candidates_kg=kg, rrf_k=60, top_n=3)
+    assert [x["movieId"] for x in fused] == [20, 10, 30]
+    assert fused[0]["source"] == "BOTH"
+    assert fused[1]["source"] == "POPULARITY"
+    assert fused[2]["source"] == "KG"
+
+
+

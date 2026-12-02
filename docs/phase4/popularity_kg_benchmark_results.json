@@ -1,0 +1,33 @@
+{
+  "num_users_requested": 200,
+  "positive_denominator": 132,
+  "top_k": 10,
+  "rrf_k": 60,
+  "elapsed_sec": 6.29,
+  "models": [
+    {
+      "model_name": "Popularity Count",
+      "hits": 11,
+      "HR@10": 0.0833,
+      "NDCG@10": 0.0437,
+      "MRR@10": 0.0324,
+      "Catalog_Coverage@10": 55
+    },
+    {
+      "model_name": "KG P1+P2+P3",
+      "hits": 13,
+      "HR@10": 0.0985,
+      "NDCG@10": 0.0523,
+      "MRR@10": 0.0382,
+      "Catalog_Coverage@10": 501
+    },
+    {
+      "model_name": "Hybrid Popularity + KG (RRF k=60)",
+      "hits": 16,
+      "HR@10": 0.1212,
+      "NDCG@10": 0.0639,
+      "MRR@10": 0.0465,
+      "Catalog_Coverage@10": 260
+    }
+  ]
+}

@@ -290,3 +290,87 @@ def weighted_score_fusion(
         return fused_items[:top_n]
     return fused_items
 
+
+def popularity_kg_rrf_fusion(
+    candidates_popularity: Sequence[Dict[str, Any]],
+    candidates_kg: Sequence[Dict[str, Any]],
+    rrf_k: int = 60,
+    top_n: Optional[int] = None,
+) -> List[Dict[str, Any]]:
+    """
+    Dung hợp mở rộng danh sách ứng viên từ Popularity Baseline và Knowledge Graph theo
+    thuật toán Reciprocal Rank Fusion (RRF).
+
+    Mục đích nghiên cứu:
+        Đối chứng khả năng bổ trợ giữa tín hiệu phổ biến toàn cục (Popularity) và
+        tín hiệu ngữ nghĩa cá nhân hóa (KG P1+P2+P3) trong bài toán Top-N khi mô hình
+        Explicit ALS gặp thiên lệch đuôi dài (Fluke Bias).
+    """
+    if rrf_k <= 0:
+        raise ValueError(f"rrf_k must be > 0, got {rrf_k}")
+
+    pop_map: Dict[int, Dict[str, Any]] = {int(c["movieId"]): c for c in candidates_popularity}
+    kg_map: Dict[int, Dict[str, Any]] = {int(c["movieId"]): c for c in candidates_kg}
+
+    all_mids = set(pop_map.keys()) | set(kg_map.keys())
+    if not all_mids:
+        return []
+
+    fused_items: List[Dict[str, Any]] = []
+    for mid in all_mids:
+        pop_item = pop_map.get(mid)
+        kg_item = kg_map.get(mid)
+
+        pop_rank: Optional[int] = int(pop_item["rank"]) if (pop_item and pop_item.get("rank") is not None) else None
+        kg_rank: Optional[int] = int(kg_item["rank"]) if (kg_item and kg_item.get("rank") is not None) else None
+
+        score = 0.0
+        if pop_rank is not None:
+            score += 1.0 / (rrf_k + pop_rank)
+        if kg_rank is not None:
+            score += 1.0 / (rrf_k + kg_rank)
+
+        if pop_item is not None and kg_item is not None:
+            source = "BOTH"
+        elif pop_item is not None:
+            source = "POPULARITY"
+        else:
+            source = "KG"
+
+        title = None
+        if kg_item and kg_item.get("title"):
+            title = kg_item["title"]
+        elif pop_item and pop_item.get("title"):
+            title = pop_item["title"]
+
+        evidence = []
+        if kg_item and kg_item.get("evidence"):
+            evidence.extend(kg_item["evidence"])
+        if pop_item is not None:
+            evidence.append({
+                "path_type": "POPULARITY_BASELINE",
+                "raw_score": float(pop_item["raw_score"]) if "raw_score" in pop_item else None,
+                "popularity_rank": pop_rank,
+                "description": "High global interaction frequency in MovieLens Train split",
+            })
+
+        fused_items.append({
+            "movieId": mid,
+            "title": title,
+            "hybrid_score": score,
+            "source": source,
+            "fusion_method": "popularity_kg_rrf",
+            "popularity_rank": pop_rank,
+            "kg_rank": kg_rank,
+            "evidence": evidence,
+        })
+
+    fused_items.sort(key=lambda x: (-x["hybrid_score"], x["movieId"]))
+    for rank_idx, item in enumerate(fused_items, start=1):
+        item["rank"] = rank_idx
+
+    if top_n is not None and top_n > 0:
+        return fused_items[:top_n]
+    return fused_items
+
+
