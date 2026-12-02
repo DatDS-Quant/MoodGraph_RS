@@ -2504,8 +2504,8 @@
     },
     hybrid_weighted: {
       id: "hybrid_weighted",
-      name: "Hybrid Weighted (50/50)",
-      badgeText: "WEIGHTED 50/50",
+      name: "ALS + KG (Weighted)",
+      badgeText: "ALS + KG",
       color: "amber",
       hexColor: "#F59E0B",
       executionTimeMs: 2.88,
@@ -2894,6 +2894,7 @@
   // =========================================================================
   const MOCK_DATA = {
     version: "2.0.0",
+    verification_status: "Illustrative Demo",
     datasetName: "MovieLens 25M (ml-25m)",
     systemName: "MoodGraph Editorial Recommender System",
     genres: GENRES,

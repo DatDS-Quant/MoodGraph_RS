@@ -137,8 +137,8 @@
       this.network = new vis.Network(this.container, data, options);
       this.bindEvents();
 
-      // Nạp đồ thị mặc định cho User 1
-      this.loadSubgraph(1, 1);
+      // Nạp đồ thị cho cặp đang chọn.
+      this.loadSubgraph(this.currentUserId, this.currentMovieId);
     },
 
     /**
@@ -197,6 +197,7 @@
       // Gọi REST API GET /api/lab/graph/subgraph
       var apiUrl = '/api/lab/graph/subgraph?user_id=' + encodeURIComponent(this.currentUserId) + '&movie_id=' + encodeURIComponent(this.currentMovieId);
 
+      var request = this.requestId = (this.requestId || 0) + 1;
       fetch(apiUrl)
         .then(function (response) {
           if (!response.ok) {
@@ -205,11 +206,11 @@
           return response.json();
         })
         .then(function (data) {
-          self.renderGraph(data);
+          if (request === self.requestId) self.renderGraph(data);
         })
         .catch(function (err) {
           console.warn('API subgraph fetch failed (' + err.message + '). Sử dụng bộ dữ liệu dự phòng chuẩn hóa.');
-          self.renderFallbackGraph(self.currentUserId, self.currentMovieId);
+          if (request === self.requestId) self.renderFallbackGraph(self.currentUserId, self.currentMovieId);
         });
     },
 
@@ -293,6 +294,7 @@
         });
       }
 
+      if (!this.nodesDataSet || !this.edgesDataSet) return;
       this.nodesDataSet.clear();
       this.edgesDataSet.clear();
       this.nodesDataSet.add(formattedNodes);
@@ -306,7 +308,7 @@
 
       var bannerText = document.getElementById('kg-visualizer-meta-title');
       if (bannerText) {
-        bannerText.textContent = 'Mạng Tri Thức Đa Tầng • ' + formattedNodes.length + ' Nút • ' + formattedEdges.length + ' Liên Kết';
+        bannerText.textContent = (graphData.illustrative ? 'Illustrative Fallback • ' : 'Runtime API · P1/P2 • ') + formattedNodes.length + ' Nút • ' + formattedEdges.length + ' Liên Kết';
       }
 
       // Ổn định và căn giữa góc nhìn
@@ -319,13 +321,14 @@
      * Dữ liệu Fallback khi chưa kết nối được API
      */
     renderFallbackGraph: function (userId, movieId) {
-      var candidateTitle = 'Toy Story (1995)';
+      var candidateTitle = 'Illustrative Fallback';
       if (movieId === 2) candidateTitle = 'Jumanji (1995)';
       if (movieId === 3) candidateTitle = 'Grumpier Old Men (1995)';
       if (movieId === 123) candidateTitle = 'Chungking Express (1994)';
       if (movieId === 8195) candidateTitle = "Avventura, L' (1960)";
 
       var fallbackData = {
+        illustrative: true,
         nodes: [
           { id: 'user_' + userId, label: 'Khán giả #' + userId, type: 'USER', color: '#F59E0B' },
           { id: 'movie_1', label: 'Toy Story (1995)', type: 'LIKED_MOVIE', movieId: 1, rating: 5.0, color: '#06B6D4' },

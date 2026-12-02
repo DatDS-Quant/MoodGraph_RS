@@ -112,7 +112,7 @@ def extract_subgraph_for_pair(
 
             # Metapath P1 (Genre)
             for g in list(common_genres)[:2]:
-                g_id = f"genre_{abs(hash(g)) % 100000}"
+                g_id = f"genre_{g}"
                 if g_id not in node_ids:
                     nodes.append({
                         "id": g_id,
@@ -126,14 +126,14 @@ def extract_subgraph_for_pair(
                     "from": src_node_id,
                     "to": g_id,
                     "label": "Thể loại",
-                    "weight": 0.72,
+                    "weight": 1.0,
                     "type": "HAS_GENRE"
                 })
                 edges.append({
                     "from": g_id,
                     "to": cand_node_id,
                     "label": "Đồng thể loại",
-                    "weight": 0.72,
+                    "weight": 1.0,
                     "type": "HAS_GENRE"
                 })
                 if g not in p1_genres:
@@ -176,13 +176,10 @@ def extract_subgraph_for_pair(
     # Tạo lời giải thích học thuật
     reasons = []
     if p1_genres:
-        reasons.append(f"Metapath P1 (Đồng thể loại {', '.join(p1_genres)}, đóng góp 35%)")
+        reasons.append(f"Metapath P1 (Đồng thể loại {', '.join(p1_genres)})")
     if p2_tags:
-        reasons.append(f"Metapath P2 (Cùng mang đặc trưng ngữ nghĩa {', '.join(p2_tags)}, đóng góp 45%)")
-    if not reasons:
-        reasons.append("Tương đồng đặc trưng thể loại trong danh mục tiềm năng (đóng góp 20%)")
-
-    explanation = f"Được đề xuất bởi tổ hợp {' và '.join(reasons)}."
+        reasons.append(f"Metapath P2 (Cùng mang đặc trưng ngữ nghĩa {', '.join(p2_tags)})")
+    explanation = " · ".join(reasons) or "Không tìm thấy đường P1/P2 chung."
 
     return {
         "nodes": nodes,

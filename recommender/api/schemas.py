@@ -256,20 +256,20 @@ class MetricDetail(BaseModel):
     metric_name: str
     display_name: str
     group: str
-    als_champion_score: float
-    kg_only_score: float
-    hybrid_rrf_score: float
-    hybrid_weighted_score: float
-    best_model: str
+    als_champion_score: Optional[float]
+    kg_only_score: Optional[float]
+    hybrid_rrf_score: Optional[float]
+    hybrid_weighted_score: Optional[float]
+    best_model: Optional[str]
 
 
 class LatencyBenchmark(BaseModel):
     """Số liệu đo kiểm chuẩn độ trễ truy vấn (P50, P95, P99)."""
     strategy: str
-    p50_ms: float
-    p95_ms: float
-    p99_ms: float
-    cache_hit_p95_ms: float
+    p50_ms: Optional[float]
+    p95_ms: Optional[float]
+    p99_ms: Optional[float]
+    cache_hit_p95_ms: Optional[float]
 
 
 class LabMetricsResponse(BaseModel):

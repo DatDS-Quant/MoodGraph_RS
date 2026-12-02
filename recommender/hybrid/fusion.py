@@ -309,8 +309,22 @@ def popularity_kg_rrf_fusion(
     if rrf_k <= 0:
         raise ValueError(f"rrf_k must be > 0, got {rrf_k}")
 
-    pop_map: Dict[int, Dict[str, Any]] = {int(c["movieId"]): c for c in candidates_popularity}
-    kg_map: Dict[int, Dict[str, Any]] = {int(c["movieId"]): c for c in candidates_kg}
+    def ranked_pool(items):
+        # Absent ranks contribute nothing. A repeated movie contributes only its best rank.
+        pool = {}
+        for item in items:
+            rank = item.get("rank")
+            if rank is None or not 1 <= rank <= 50:
+                continue
+            mid = int(item["movieId"])
+            if mid not in pool or rank < pool[mid]["rank"]:
+                pool[mid] = item
+        return dict(sorted(pool.items(), key=lambda pair: (pair[1]["rank"], pair[0]))[:50])
+
+    if top_n is not None and top_n <= 0:
+        return []
+    pop_map = ranked_pool(candidates_popularity)
+    kg_map = ranked_pool(candidates_kg)
 
     all_mids = set(pop_map.keys()) | set(kg_map.keys())
     if not all_mids:

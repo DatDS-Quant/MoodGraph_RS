@@ -197,3 +197,14 @@ def test_popularity_kg_rrf_fusion():
 
 
 
+
+
+def test_popularity_kg_pool_boundaries():
+    from recommender.hybrid.fusion import popularity_kg_rrf_fusion as fuse
+
+    pop = [{"movieId": 2, "rank": 1}, {"movieId": 2, "rank": 4},
+           {"movieId": 3, "rank": None}, {"movieId": 4, "rank": 51}]
+    assert fuse([], []) == []
+    assert fuse(pop, [])[0]["popularity_rank"] == 1
+    assert [r["movieId"] for r in fuse(pop, [])] == [2]
+    assert [r["movieId"] for r in fuse(pop, [{"movieId": 1, "rank": 1}], top_n=1)] == [1]

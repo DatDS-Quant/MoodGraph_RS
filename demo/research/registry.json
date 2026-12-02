@@ -1,0 +1,694 @@
+{
+  "labels": {
+    "popularity": "Popularity Count",
+    "popweighted": "Popularity Weighted",
+    "cbf": "CBF Genre + Genome",
+    "als": "Spark Explicit ALS Champion",
+    "kg": "KG P1+P2+P3",
+    "rrf": "Hybrid ALS + KG (RRF)",
+    "weighted": "Hybrid ALS + KG (Weighted)",
+    "popkg": "Hybrid Popularity + KG (RRF)",
+    "p2": "P2",
+    "p12": "P1+P2",
+    "p3": "P3",
+    "p23": "P2+P3"
+  },
+  "hyperparameters": {
+    "als": {
+      "rank": 8,
+      "regParam": 0.3,
+      "maxIter": 10
+    },
+    "kg": {
+      "weights": [
+        0.35,
+        0.45,
+        0.2
+      ]
+    },
+    "popkg": {
+      "pool": 50,
+      "rrf_k": 60
+    },
+    "popweighted": {
+      "m": 10
+    }
+  },
+  "cohorts": [
+    {
+      "dataset_split": "test",
+      "positive_rating_threshold": 3.5,
+      "candidate_catalog_size": 62423,
+      "graph_user_count": null,
+      "hyperparameters": {},
+      "random_seed": null,
+      "execution_timestamp": null,
+      "git_commit": null,
+      "verification_status": "Reported / Not Yet Reproduced",
+      "latency_scope": null,
+      "experiment_id": "full",
+      "label": "Full Test · Bảng 4.7",
+      "evaluated_users": 111211,
+      "artifact_source": "NHOM2_REPORT_MOODGRAPH.pdf · Bảng 4.7 / M08",
+      "rows": [
+        {
+          "algorithm_id": "popularity",
+          "metrics": {
+            "5": {
+              "hr": 0.03262,
+              "ndcg": 0.02053,
+              "mrr": 0.01659,
+              "coverage": 228
+            },
+            "10": {
+              "hr": 0.05357,
+              "ndcg": 0.02721,
+              "mrr": 0.01929,
+              "coverage": 317
+            },
+            "20": {
+              "hr": 0.08605,
+              "ndcg": 0.03533,
+              "mrr": 0.02146,
+              "coverage": 455
+            }
+          },
+          "ci": null,
+          "latency": null
+        },
+        {
+          "algorithm_id": "popweighted",
+          "metrics": {
+            "10": {
+              "hr": 0.01884,
+              "ndcg": 0.00742,
+              "mrr": 0.00404,
+              "coverage": 49
+            }
+          },
+          "ci": null,
+          "latency": null
+        },
+        {
+          "algorithm_id": "als",
+          "metrics": {
+            "5": {
+              "hr": 0.000009,
+              "ndcg": 0.000006,
+              "mrr": 0.000004,
+              "coverage": 17
+            },
+            "10": {
+              "hr": 0.000009,
+              "ndcg": 0.000006,
+              "mrr": 0.000004,
+              "coverage": 34
+            },
+            "20": {
+              "hr": 0.000009,
+              "ndcg": 0.000006,
+              "mrr": 0.000004,
+              "coverage": 70
+            }
+          },
+          "ci": null,
+          "latency": null
+        }
+      ]
+    },
+    {
+      "dataset_split": "test",
+      "positive_rating_threshold": 3.5,
+      "candidate_catalog_size": 62423,
+      "graph_user_count": 10002,
+      "hyperparameters": {},
+      "random_seed": 42,
+      "execution_timestamp": null,
+      "git_commit": null,
+      "verification_status": "Reported / Not Yet Reproduced",
+      "latency_scope": {
+        "popkg": "fusion only",
+        "default": "candidate generation, excludes graph loading"
+      },
+      "experiment_id": "unified",
+      "label": "Unified Test · Bảng 4.8",
+      "evaluated_users": 2000,
+      "artifact_source": "NHOM2_REPORT_MOODGRAPH.pdf · Bảng 4.6, 4.8, 4.10, A.1 / Paper Bảng 2–4",
+      "rows": [
+        {
+          "algorithm_id": "popularity",
+          "metrics": {
+            "5": {
+              "hr": 0.0365,
+              "ndcg": 0.0254,
+              "mrr": 0.0217,
+              "coverage": 80
+            },
+            "10": {
+              "hr": 0.063,
+              "ndcg": 0.0339,
+              "mrr": 0.0252,
+              "coverage": 121
+            },
+            "20": {
+              "hr": 0.0935,
+              "ndcg": 0.0415,
+              "mrr": 0.0272,
+              "coverage": 171
+            }
+          },
+          "ci": [
+            0.053,
+            0.074
+          ],
+          "latency": [
+            0.03,
+            0.11
+          ]
+        },
+        {
+          "algorithm_id": "cbf",
+          "metrics": {
+            "5": {
+              "hr": 0.0185,
+              "ndcg": 0.0135,
+              "mrr": 0.0119,
+              "coverage": 1619
+            },
+            "10": {
+              "hr": 0.0265,
+              "ndcg": 0.0161,
+              "mrr": 0.013,
+              "coverage": 2489
+            },
+            "20": {
+              "hr": 0.0415,
+              "ndcg": 0.0199,
+              "mrr": 0.014,
+              "coverage": 3631
+            }
+          },
+          "ci": [
+            0.02,
+            0.034
+          ],
+          "latency": [
+            2436,
+            4618
+          ]
+        },
+        {
+          "algorithm_id": "kg",
+          "metrics": {
+            "5": {
+              "hr": 0.0385,
+              "ndcg": 0.0252,
+              "mrr": 0.0209,
+              "coverage": 1386
+            },
+            "10": {
+              "hr": 0.0595,
+              "ndcg": 0.032,
+              "mrr": 0.0236,
+              "coverage": 2136
+            },
+            "20": {
+              "hr": 0.0935,
+              "ndcg": 0.0404,
+              "mrr": 0.0259,
+              "coverage": 3208
+            }
+          },
+          "ci": [
+            0.05,
+            0.071
+          ],
+          "latency": [
+            160,
+            417
+          ]
+        },
+        {
+          "algorithm_id": "popkg",
+          "metrics": {
+            "5": {
+              "hr": 0.051,
+              "ndcg": 0.0329,
+              "mrr": 0.0269,
+              "coverage": 622
+            },
+            "10": {
+              "hr": 0.079,
+              "ndcg": 0.0418,
+              "mrr": 0.0305,
+              "coverage": 1183
+            },
+            "20": {
+              "hr": 0.1155,
+              "ndcg": 0.0509,
+              "mrr": 0.033,
+              "coverage": 2054
+            }
+          },
+          "ci": [
+            0.067,
+            0.091
+          ],
+          "latency": [
+            0.12,
+            0.27
+          ]
+        },
+        {
+          "algorithm_id": "p2",
+          "metrics": {
+            "5": {
+              "hr": 0.0155,
+              "ndcg": 0.01,
+              "mrr": 0.0082,
+              "coverage": 2036
+            },
+            "10": {
+              "hr": 0.0285,
+              "ndcg": 0.0142,
+              "mrr": 0.0099,
+              "coverage": 3039
+            },
+            "20": {
+              "hr": 0.048,
+              "ndcg": 0.019,
+              "mrr": 0.0112,
+              "coverage": 4422
+            }
+          },
+          "ci": [
+            0.022,
+            0.036
+          ],
+          "latency": [
+            105,
+            223
+          ]
+        },
+        {
+          "algorithm_id": "p12",
+          "metrics": {
+            "5": {
+              "hr": 0.0185,
+              "ndcg": 0.0121,
+              "mrr": 0.01,
+              "coverage": null
+            },
+            "10": {
+              "hr": 0.029,
+              "ndcg": 0.0155,
+              "mrr": 0.0114,
+              "coverage": null
+            },
+            "20": {
+              "hr": 0.0485,
+              "ndcg": 0.0203,
+              "mrr": 0.0127,
+              "coverage": null
+            }
+          },
+          "ci": [
+            0.022,
+            0.037
+          ],
+          "latency": null
+        },
+        {
+          "algorithm_id": "p3",
+          "metrics": {
+            "5": {
+              "hr": 0.0635,
+              "ndcg": 0.0409,
+              "mrr": 0.0335,
+              "coverage": 302
+            },
+            "10": {
+              "hr": 0.103,
+              "ndcg": 0.0536,
+              "mrr": 0.0387,
+              "coverage": 457
+            },
+            "20": {
+              "hr": 0.157,
+              "ndcg": 0.0673,
+              "mrr": 0.0425,
+              "coverage": 710
+            }
+          },
+          "ci": [
+            0.091,
+            0.117
+          ],
+          "latency": [
+            54,
+            260
+          ]
+        },
+        {
+          "algorithm_id": "p23",
+          "metrics": {
+            "5": {
+              "hr": 0.0395,
+              "ndcg": 0.0265,
+              "mrr": 0.0222,
+              "coverage": null
+            },
+            "10": {
+              "hr": 0.0685,
+              "ndcg": 0.0358,
+              "mrr": 0.026,
+              "coverage": null
+            },
+            "20": {
+              "hr": 0.1005,
+              "ndcg": 0.0438,
+              "mrr": 0.0282,
+              "coverage": null
+            }
+          },
+          "ci": [
+            0.058,
+            0.081
+          ],
+          "latency": null
+        }
+      ]
+    },
+    {
+      "dataset_split": "validation",
+      "positive_rating_threshold": 3.5,
+      "candidate_catalog_size": 62423,
+      "graph_user_count": 200,
+      "hyperparameters": {},
+      "random_seed": null,
+      "execution_timestamp": null,
+      "git_commit": null,
+      "verification_status": "Verified · archived aggregate",
+      "latency_scope": null,
+      "experiment_id": "pilot",
+      "label": "Validation Pilot",
+      "evaluated_users": 132,
+      "artifact_source": "docs/phase4/expanded_validation_results.json",
+      "rows": [
+        {
+          "algorithm_id": "popularity",
+          "metrics": {
+            "5": {
+              "hr": 0.0379,
+              "ndcg": 0.0294,
+              "mrr": 0.0268,
+              "coverage": null
+            },
+            "10": {
+              "hr": 0.0833,
+              "ndcg": 0.0437,
+              "mrr": 0.0324,
+              "coverage": 55
+            },
+            "20": {
+              "hr": 0.1136,
+              "ndcg": 0.0512,
+              "mrr": 0.0343,
+              "coverage": 90
+            }
+          },
+          "ci": null,
+          "latency": null,
+          "label": "Popularity Count (M03 Baseline)",
+          "hyperparameters": {}
+        },
+        {
+          "algorithm_id": "als",
+          "metrics": {
+            "5": {
+              "hr": 0,
+              "ndcg": 0,
+              "mrr": 0,
+              "coverage": null
+            },
+            "10": {
+              "hr": 0,
+              "ndcg": 0,
+              "mrr": 0,
+              "coverage": 14
+            },
+            "20": {
+              "hr": 0,
+              "ndcg": 0,
+              "mrr": 0,
+              "coverage": 32
+            }
+          },
+          "ci": null,
+          "latency": null,
+          "label": "Spark ALS Champion (ALS_R8_REG0.3_ITER10)",
+          "hyperparameters": {}
+        },
+        {
+          "algorithm_id": "kg",
+          "metrics": {
+            "5": {
+              "hr": 0.0833,
+              "ndcg": 0.0447,
+              "mrr": 0.0318,
+              "coverage": null
+            },
+            "10": {
+              "hr": 0.0985,
+              "ndcg": 0.0497,
+              "mrr": 0.0339,
+              "coverage": 414
+            },
+            "20": {
+              "hr": 0.1439,
+              "ndcg": 0.0609,
+              "mrr": 0.0369,
+              "coverage": 693
+            }
+          },
+          "ci": null,
+          "latency": null,
+          "label": "Knowledge Graph (P1+P2+P3)",
+          "hyperparameters": {}
+        },
+        {
+          "algorithm_id": "rrf",
+          "metrics": {
+            "5": {
+              "hr": 0.0606,
+              "ndcg": 0.0277,
+              "mrr": 0.0172,
+              "coverage": null
+            },
+            "10": {
+              "hr": 0.0833,
+              "ndcg": 0.0351,
+              "mrr": 0.0202,
+              "coverage": 239
+            },
+            "20": {
+              "hr": 0.0985,
+              "ndcg": 0.039,
+              "mrr": 0.0213,
+              "coverage": 428
+            }
+          },
+          "ci": null,
+          "latency": null,
+          "label": "Hybrid RRF (k=60)",
+          "hyperparameters": {
+            "rrf_k": 60
+          }
+        },
+        {
+          "algorithm_id": "weighted",
+          "metrics": {
+            "5": {
+              "hr": 0.0606,
+              "ndcg": 0.027,
+              "mrr": 0.0163,
+              "coverage": null
+            },
+            "10": {
+              "hr": 0.0909,
+              "ndcg": 0.0367,
+              "mrr": 0.0202,
+              "coverage": 295
+            },
+            "20": {
+              "hr": 0.1136,
+              "ndcg": 0.0422,
+              "mrr": 0.0216,
+              "coverage": 539
+            }
+          },
+          "ci": null,
+          "latency": null,
+          "label": "Hybrid Weighted (w_ALS=0.5, w_KG=0.5, Impute Zero)",
+          "hyperparameters": {
+            "weight_als": 0.5,
+            "weight_kg": 0.5,
+            "imputation_strategy": "zero"
+          }
+        },
+        {
+          "algorithm_id": "Hybrid Weighted (w_ALS=0.5, w_KG=0.5, Impute Min)",
+          "metrics": {
+            "5": {
+              "hr": 0.0606,
+              "ndcg": 0.027,
+              "mrr": 0.0163,
+              "coverage": null
+            },
+            "10": {
+              "hr": 0.0909,
+              "ndcg": 0.0367,
+              "mrr": 0.0202,
+              "coverage": 295
+            },
+            "20": {
+              "hr": 0.1136,
+              "ndcg": 0.0422,
+              "mrr": 0.0216,
+              "coverage": 539
+            }
+          },
+          "ci": null,
+          "latency": null,
+          "label": "Hybrid Weighted (w_ALS=0.5, w_KG=0.5, Impute Min)",
+          "hyperparameters": {
+            "weight_als": 0.5,
+            "weight_kg": 0.5,
+            "imputation_strategy": "min"
+          }
+        },
+        {
+          "algorithm_id": "Hybrid Weighted (w_ALS=0.5, w_KG=0.5, Impute Neutral)",
+          "metrics": {
+            "5": {
+              "hr": 0.0606,
+              "ndcg": 0.027,
+              "mrr": 0.0163,
+              "coverage": null
+            },
+            "10": {
+              "hr": 0.0909,
+              "ndcg": 0.0367,
+              "mrr": 0.0202,
+              "coverage": 295
+            },
+            "20": {
+              "hr": 0.1136,
+              "ndcg": 0.0422,
+              "mrr": 0.0216,
+              "coverage": 539
+            }
+          },
+          "ci": null,
+          "latency": null,
+          "label": "Hybrid Weighted (w_ALS=0.5, w_KG=0.5, Impute Neutral)",
+          "hyperparameters": {
+            "weight_als": 0.5,
+            "weight_kg": 0.5,
+            "imputation_strategy": "neutral"
+          }
+        },
+        {
+          "algorithm_id": "Hybrid Weighted (w_ALS=0.5, w_KG=0.5, Impute Source-Aware)",
+          "metrics": {
+            "5": {
+              "hr": 0.0606,
+              "ndcg": 0.027,
+              "mrr": 0.0163,
+              "coverage": null
+            },
+            "10": {
+              "hr": 0.0909,
+              "ndcg": 0.0367,
+              "mrr": 0.0202,
+              "coverage": 295
+            },
+            "20": {
+              "hr": 0.1136,
+              "ndcg": 0.0422,
+              "mrr": 0.0216,
+              "coverage": 539
+            }
+          },
+          "ci": null,
+          "latency": null,
+          "label": "Hybrid Weighted (w_ALS=0.5, w_KG=0.5, Impute Source-Aware)",
+          "hyperparameters": {
+            "weight_als": 0.5,
+            "weight_kg": 0.5,
+            "imputation_strategy": "source_aware"
+          }
+        },
+        {
+          "algorithm_id": "Hybrid Weighted Cross-Scored (w_ALS=0.5, w_KG=0.5)",
+          "metrics": {
+            "5": {
+              "hr": 0.0606,
+              "ndcg": 0.027,
+              "mrr": 0.0163,
+              "coverage": null
+            },
+            "10": {
+              "hr": 0.0909,
+              "ndcg": 0.0367,
+              "mrr": 0.0202,
+              "coverage": 295
+            },
+            "20": {
+              "hr": 0.1136,
+              "ndcg": 0.0422,
+              "mrr": 0.0216,
+              "coverage": 539
+            }
+          },
+          "ci": null,
+          "latency": null,
+          "label": "Hybrid Weighted Cross-Scored (w_ALS=0.5, w_KG=0.5)",
+          "hyperparameters": {
+            "weight_als": 0.5,
+            "weight_kg": 0.5,
+            "imputation_strategy": "neutral"
+          }
+        }
+      ]
+    }
+  ],
+  "ablation": [
+    "cbf",
+    "p2",
+    "p12",
+    "p3",
+    "p23",
+    "kg"
+  ],
+  "main": [
+    "popularity",
+    "cbf",
+    "kg",
+    "popkg"
+  ],
+  "performance": {
+    "source": "Report · Bảng 4.11",
+    "hardware": "Ryzen 5 7530U · 6 cores / 12 threads · RAM 16 GB",
+    "software": "PySpark 4.2.0 · local[*] · driver 5 GB · 16 shuffle partitions · Parquet + Snappy · EmbeddedKnowledgeGraph (Python indexes)",
+    "measurements": {
+      "ETL": "69.04 s",
+      "Data Validation": "85.34 s",
+      "EDA": "66.02 s",
+      "Processed Parquet": "205.51 MB",
+      "ALS training (rank 16)": "85.96 s",
+      "ALS batched recommendations": "130.64 s",
+      "Full-test evaluation": "184.23 s"
+    }
+  }
+}

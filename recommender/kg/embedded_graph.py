@@ -411,8 +411,8 @@ class EmbeddedKnowledgeGraph:
             })
 
             # Nút & Cạnh Thể loại (P1)
-            for g_name in list(common_g)[:2]:
-                g_node_id = f"genre_{abs(hash(g_name)) % 100000}"
+            for g_name in sorted(common_g)[:2]:
+                g_node_id = f"genre_{g_name}"
                 if g_node_id not in node_ids_seen:
                     nodes.append({
                         "id": g_node_id,
@@ -426,14 +426,14 @@ class EmbeddedKnowledgeGraph:
                     "from": src_node_id,
                     "to": g_node_id,
                     "label": "Thể loại",
-                    "weight": 0.72,
+                    "weight": 1.0,
                     "type": "HAS_GENRE"
                 })
                 edges.append({
                     "from": g_node_id,
                     "to": cand_node_id,
                     "label": "Đồng thể loại",
-                    "weight": 0.72,
+                    "weight": 1.0,
                     "type": "HAS_GENRE"
                 })
                 p1_found = True
@@ -473,38 +473,12 @@ class EmbeddedKnowledgeGraph:
                 if t_name not in shared_tag_names:
                     shared_tag_names.append(t_name)
 
-        # Nếu không có liked movie nào khớp (ví dụ cold-start hoặc chưa có liên kết trực tiếp),
-        # kết nối trực tiếp candidate với các thể loại tiêu biểu của candidate
-        if not top_liked:
-            for g_name in list(cand_genres)[:2]:
-                g_node_id = f"genre_{abs(hash(g_name)) % 100000}"
-                if g_node_id not in node_ids_seen:
-                    nodes.append({
-                        "id": g_node_id,
-                        "label": g_name,
-                        "type": "GENRE",
-                        "color": "#10B981"
-                    })
-                    node_ids_seen.add(g_node_id)
-                edges.append({
-                    "from": g_node_id,
-                    "to": cand_node_id,
-                    "label": "Thể loại đặc trưng",
-                    "weight": 0.8,
-                    "type": "HAS_GENRE"
-                })
-                shared_genre_names.append(g_name)
-
-        # Xây dựng lời giải thích học thuật (Academic Explanation)
         parts = []
         if shared_genre_names:
-            parts.append(f"Metapath P1 (Đồng thể loại {', '.join(shared_genre_names)}, đóng góp 35%)")
+            parts.append(f"Metapath P1 (Đồng thể loại {', '.join(shared_genre_names)})")
         if shared_tag_names:
-            parts.append(f"Metapath P2 (Cùng mang đặc trưng ngữ nghĩa '{', '.join(shared_tag_names)}', đóng góp 45%)")
-        if not parts:
-            parts.append("Đặc trưng thể loại danh mục phù hợp sở thích tiềm năng (đóng góp 20%)")
-
-        explanation_str = f"Được đề xuất bởi tổ hợp {' và '.join(parts)}."
+            parts.append(f"Metapath P2 (Cùng mang đặc trưng ngữ nghĩa '{', '.join(shared_tag_names)}')")
+        explanation_str = " · ".join(parts) or "Không tìm thấy đường P1/P2 chung."
 
         return {
             "nodes": nodes,

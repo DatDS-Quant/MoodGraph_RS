@@ -6,6 +6,10 @@ sổ đăng ký mô hình (model registry) và báo cáo kiểm định benchmar
 
 from __future__ import annotations
 
+from functools import lru_cache
+from itertools import islice
+from pathlib import Path
+
 import logging
 import time
 import uuid
@@ -21,6 +25,20 @@ from recommender.storage import (
 )
 
 logger = logging.getLogger("recommender.services.lab_service")
+
+
+@lru_cache(maxsize=1)
+def train_popularity():
+    import pyarrow.dataset as ds
+    from collections import Counter
+    import numpy as np
+
+    root = Path(__file__).resolve().parents[2] / "data/processed/splits/train"
+    counts = Counter()
+    for batch in ds.dataset(root, format="parquet").to_batches(columns=["movieId"]):
+        ids, freq = np.unique(batch.column(0).to_numpy(), return_counts=True)
+        counts.update(dict(zip(ids.tolist(), freq.tolist())))
+    return sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
 
 
 class LabService:
@@ -43,7 +61,7 @@ class LabService:
         models = self.metrics_repo.get_registered_models()
         return {
             "models": models,
-            "fusion_strategies": ["rrf", "weighted", "borda_count", "cascade"],
+            "fusion_strategies": ["rrf", "weighted", "popkg"],
         }
 
     def get_benchmark_metrics(self, split: str = "validation", metric_group: str = "all") -> Dict[str, Any]:
@@ -159,18 +177,32 @@ class LabService:
                             }
                             for it in resp.recommendations
                         ]
-                    elif model_id == "popularity":
-                        # Trả về các bộ phim phổ biến nhất từ danh mục
-                        recs_items = [
-                            {
-                                "movieId": mid,
-                                "title": (self.catalog_repo.get_movie_by_id(mid) or {}).get("title", f"Movie {mid}"),
-                                "score": round(1.0 / (idx + 1), 4),
-                                "rank": idx + 1,
-                                "source": "POPULARITY",
-                            }
-                            for idx, mid in enumerate([318, 296, 356, 593, 260, 480, 2571, 110, 589, 527][:top_n])
-                        ]
+                    elif model_id in ("popularity", "popkg", "cbf"):
+                        from recommender.hybrid.fusion import popularity_kg_rrf_fusion
+                        from recommender.kg.content_based_baseline import ContentBasedRecommender
+                        from recommender.kg.recommend import recommend_kg
+                        import pyarrow.dataset as ds
+
+                        graph = self.hybrid_engine.kg_graph
+                        seen = set()
+                        if filter_seen:
+                            train = Path(__file__).resolve().parents[2] / "data/processed/splits/train"
+                            history = ds.dataset(train, format="parquet").to_table(
+                                columns=["movieId"], filter=ds.field("userId") == user_id)
+                            seen.update(history["movieId"].to_pylist())
+                            seen.update(graph.user_rated_movie.get(user_id, {}))
+                        if model_id == "cbf":
+                            recs_items = ContentBasedRecommender().recommend(user_id, graph, top_n, seen)
+                        else:
+                            eligible = ((mid, count) for mid, count in train_popularity() if mid not in seen)
+                            pool = [dict(movieId=mid, raw_score=count, score=count, rank=i, source="POPULARITY",
+                                         title=graph.movies.get(mid, {}).get("title"))
+                                    for i, (mid, count) in enumerate(islice(eligible, 50), 1)]
+                            if model_id == "popularity":
+                                recs_items = pool[:top_n]
+                            else:
+                                kg = recommend_kg(user_id, 50, seen, graph)
+                                recs_items = popularity_kg_rrf_fusion(pool, kg, rrf_k=60, top_n=top_n)
                 else:
                     # Dự phòng khi động cơ chưa được nạp sẵn vào RAM
                     recs_items = []

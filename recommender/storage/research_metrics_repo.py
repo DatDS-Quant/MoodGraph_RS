@@ -91,7 +91,7 @@ class ResearchMetricsRepository:
                 "hyperparameters": {
                     "metapaths": ["P1_GENRE", "P2_GENOME", "P3_COLLABORATIVE"],
                     "top_m_tags": 20,
-                    "damping_factor": 0.85,
+                    "weights": [0.35, 0.45, 0.20],
                 },
                 "description": "Graph-based structural path traversal linking user taste, genres, and genome tags.",
                 "capabilities": ["explainability", "semantic_diversity", "serendipity"],
@@ -132,12 +132,15 @@ class ResearchMetricsRepository:
                 "display_name": "Global Rating Popularity Baseline",
                 "status": "BASELINE",
                 "hyperparameters": {
-                    "min_ratings": 50,
                     "ranking_metric": "rating_count",
                 },
                 "description": "Non-personalized frequency baseline scoring most frequently rated movies in Train.",
                 "capabilities": ["cold_start_fallback", "benchmark_baseline"],
             },
+            dict(model_id="cbf", model_family="BASELINE", version="genre_genome", display_name="CBF Genre + Genome",
+                 status="BASELINE", hyperparameters={"genre": 0.4, "genome": 0.6}, description="Content cosine similarity", capabilities=["content"]),
+            dict(model_id="popkg", model_family="HYBRID", version="RRF_K60", display_name="Hybrid Popularity + KG",
+                 status="EXTENDED", hyperparameters={"rrf_k": 60, "pool": 50}, description="Train counts and KG", capabilities=["rank_fusion"]),
         ]
 
     def get_metrics_comparison(self, split: str = "validation", metric_group: str = "all") -> Dict[str, Any]:
@@ -145,15 +148,18 @@ class ResearchMetricsRepository:
         Trả về bảng so sánh chi tiết các chỉ số đánh giá (HR, NDCG, MRR, Coverage) được trích xuất
         từ kết quả kiểm định chính thức của Giai đoạn 4.
         """
-        if not self._validation_results:
+        if split != "validation" or not self._validation_results:
             return {
-                "provenance": "Phase 4 Validation - Standalone Evaluation",
+                "provenance": "Unavailable",
                 "evaluation_users_count": 0,
                 "metrics": [],
-                "note": "Validation results file not found",
+                "total_cohort_users": 0, "latency_benchmarks": [],
+                "scientific_note": "Unavailable in this validation endpoint. See /demo/research/registry.json",
             }
 
-        models_data = {m["strategy"]: m for m in self._validation_results.get("models", [])}
+        models_data = {}
+        for model in self._validation_results.get("models", []):
+            models_data.setdefault(model["strategy"], model)
 
         als_m = models_data.get("als_only", {}).get("metrics", {})
         kg_m = models_data.get("kg_only", {}).get("metrics", {})
@@ -179,13 +185,14 @@ class ResearchMetricsRepository:
             if metric_group != "all" and group != metric_group:
                 continue
 
-            v_als = als_m.get(key, 0.0)
-            v_kg = kg_m.get(key, 0.0)
-            v_rrf = rrf_m.get(key, 0.0)
-            v_weighted = weighted_m.get(key, 0.0)
+            v_als = als_m.get(key)
+            v_kg = kg_m.get(key)
+            v_rrf = rrf_m.get(key)
+            v_weighted = weighted_m.get(key)
 
             scores = {"ALS": v_als, "KG": v_kg, "Hybrid RRF": v_rrf, "Hybrid Weighted": v_weighted}
-            best_m = max(scores.items(), key=lambda x: x[1])[0]
+            available = {m: v for m, v in scores.items() if v is not None}
+            best_m = max(available, key=available.get) if available else None
 
             metrics_list.append({
                 "metric_name": key,
@@ -200,22 +207,13 @@ class ResearchMetricsRepository:
 
         latency_benchmarks = []
         if self._latency_profile:
-            api_lat = self._latency_profile.get("api_latency_ms", {})
-            latency_benchmarks.append({
-                "strategy": "Hybrid RRF Pipeline (Cold)",
-                "p50_ms": api_lat.get("cold_p50", 1200.0),
-                "p95_ms": api_lat.get("cold_p95", 1314.76),
-                "p99_ms": api_lat.get("cold_p99", 1450.0),
-                "cache_hit_p95_ms": 0.45,
-            })
-            latency_benchmarks.append({
-                "strategy": "Hybrid RRF Pipeline (Warm)",
-                "p50_ms": api_lat.get("warm_p50", 3.96),
-                "p95_ms": api_lat.get("warm_p95", 5.102),
-                "p99_ms": api_lat.get("warm_p99", 89.012),
-                "cache_hit_p95_ms": 0.45,
-            })
-
+            measured = self._latency_profile.get("api_latency_ms", {})
+            for mode in ("cold", "warm"):
+                latency_benchmarks.append({
+                    "strategy": f"Hybrid RRF Pipeline ({mode})",
+                    **{f"{p}_ms": measured.get(f"{mode}_{p}") for p in ("p50", "p95", "p99")},
+                    "cache_hit_p95_ms": None,
+                })
         return {
             "provenance": "Phase 4 Expanded Validation (Leave-1-Last on Positive Cohort)",
             "evaluation_users_count": self._validation_results.get("models", [{}])[0].get("positive_denominator", 132),

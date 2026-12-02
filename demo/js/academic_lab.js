@@ -1150,6 +1150,36 @@
    * @param {string} userKey - Khóa định danh người dùng ('user1', 'user2', 'user3', 'user42', 'live_session')
    * @returns {{isColdStart: boolean, numRatings?: number, ratedMovies?: Array, userBadge: string, top10ByModel: Object}} Kết quả tính toán gợi ý của 5 mô hình
    */
+  function computeCBFListForUser(seedIds, excludeSet) {
+    const catalog = (window.MOCK_DATA && window.MOCK_DATA.catalog) || [];
+    const seeds = (seedIds || []).map(id => getMovieById(id)).filter(Boolean);
+    const pool = catalog.filter(m => !excludeSet || !excludeSet.has(m.movieId));
+    const scored = pool.map(c => {
+      let cbfScore = 0;
+      if (seeds.length === 0) {
+        cbfScore = (c.ratingAvg || 4.0) * 0.15;
+      } else {
+        seeds.forEach(s => {
+          const sharedGenres = (s.genres || []).filter(g => (c.genres || []).includes(g)).length;
+          cbfScore += sharedGenres * 0.18;
+          if (s.primaryMood && c.primaryMood && s.primaryMood === c.primaryMood) cbfScore += 0.22;
+          if (s.tasteFeatures && c.tasteFeatures) {
+            const tfA = s.tasteFeatures, tfB = c.tasteFeatures;
+            const dot = tfA.depth * tfB.depth + tfA.pacing * tfB.pacing + tfA.auteur * tfB.auteur + tfA.tone * tfB.tone;
+            const nA = Math.sqrt(tfA.depth ** 2 + tfA.pacing ** 2 + tfA.auteur ** 2 + tfA.tone ** 2) || 1;
+            const nB = Math.sqrt(tfB.depth ** 2 + tfB.pacing ** 2 + tfB.auteur ** 2 + tfB.tone ** 2) || 1;
+            cbfScore += Math.max(0, dot / (nA * nB)) * 0.45;
+          }
+        });
+        cbfScore = cbfScore / seeds.length;
+      }
+      const norm = Math.min(0.95, Math.max(0.45, 0.48 + cbfScore * 0.42));
+      return { movieId: c.movieId, score: norm, rawScoreText: norm.toFixed(4), primaryGenre: c.primaryGenre || 'Điện ảnh' };
+    });
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, 10).map((it, idx) => formatMovieItem(it.movieId, idx + 1, it.score, it.rawScoreText, it.primaryGenre));
+  }
+
   function computeDynamicRecommendationsForLab(userKey) {
     const catalog = (window.MOCK_DATA && window.MOCK_DATA.catalog) || [];
 
@@ -1167,12 +1197,16 @@
       const topRRF = computeCormackRRF(topALS, topKG);
       const topWeighted = computeWeightedFusion(topALS, topKG, 0.55, 0.45);
       const topPop = getGlobalPopularityList();
+      const topPopKgRRF = computeCormackRRF(topPop, topKG);
+      const topCBF = computeCBFListForUser([318, 858, 1221], new Set([318, 858, 1221]));
 
       const top10Map = {
         als: topALS,
         kg: topKG,
         hybrid_rrf: topRRF,
         hybrid_weighted: topWeighted,
+        pop_kg_rrf: topPopKgRRF,
+        cbf: topCBF,
         popularity: topPop
       };
       applyConsensusBadges(top10Map);
@@ -1194,12 +1228,16 @@
       const topPop = getGlobalPopularityList();
       const topRRF = computeCormackRRF(topKG, topPop);
       const topWeighted = computeWeightedFusion(topPop, topKG, 0.60, 0.40);
+      const topPopKgRRF = computeCormackRRF(topPop, topKG);
+      const topCBF = computeCBFListForUser([], new Set());
 
       const top10Map = {
         als: [],
         kg: topKG,
         hybrid_rrf: topRRF,
         hybrid_weighted: topWeighted,
+        pop_kg_rrf: topPopKgRRF,
+        cbf: topCBF,
         popularity: topPop
       };
       applyConsensusBadges(top10Map);
@@ -1226,12 +1264,16 @@
       const topRRF = computeCormackRRF(topALS, topKG);
       const topWeighted = computeWeightedFusion(topALS, topKG, 0.55, 0.45);
       const topPop = getGlobalPopularityList();
+      const topPopKgRRF = computeCormackRRF(topPop, topKG);
+      const topCBF = computeCBFListForUser([318, 858, 1221], new Set([318, 858, 1221]));
 
       const top10Map = {
         als: topALS,
         kg: topKG,
         hybrid_rrf: topRRF,
         hybrid_weighted: topWeighted,
+        pop_kg_rrf: topPopKgRRF,
+        cbf: topCBF,
         popularity: topPop
       };
       applyConsensusBadges(top10Map);
@@ -1257,12 +1299,16 @@
       const topRRF = computeCormackRRF(topALS, topKG);
       const topWeighted = computeWeightedFusion(topALS, topKG, 0.55, 0.45);
       const topPop = getGlobalPopularityList();
+      const topPopKgRRF = computeCormackRRF(topPop, topKG);
+      const topCBF = computeCBFListForUser([318, 858, 1221], new Set([318, 858, 1221]));
 
       const top10Map = {
         als: topALS,
         kg: topKG,
         hybrid_rrf: topRRF,
         hybrid_weighted: topWeighted,
+        pop_kg_rrf: topPopKgRRF,
+        cbf: topCBF,
         popularity: topPop
       };
       applyConsensusBadges(top10Map);
@@ -1288,12 +1334,16 @@
       const topPop = getGlobalPopularityList();
       const topRRF = computeCormackRRF(topKG, topPop);
       const topWeighted = computeWeightedFusion(topPop, topKG, 0.60, 0.40);
+      const topPopKgRRF = computeCormackRRF(topPop, topKG);
+      const topCBF = computeCBFListForUser([], new Set());
 
       const top10Map = {
         als: [],
         kg: topKG,
         hybrid_rrf: topRRF,
         hybrid_weighted: topWeighted,
+        pop_kg_rrf: topPopKgRRF,
+        cbf: topCBF,
         popularity: topPop
       };
       applyConsensusBadges(top10Map);
@@ -1426,11 +1476,16 @@
       return formatMovieItem(c.movieId, idx + 1, Number(score.toFixed(4)), rawCount.toLocaleString('en-US'), c.primaryGenre || 'Điện ảnh');
     });
 
+    const topPopKgRRF = computeCormackRRF(top10Pop, top10KG);
+    const top10CBF = computeCBFListForUser(trainEntries.map(e => e.movieId), trainIdSet);
+
     const top10Map = {
       als: top10ALS,
       kg: top10KG,
       hybrid_rrf: top10RRF,
       hybrid_weighted: top10Weighted,
+      pop_kg_rrf: topPopKgRRF,
+      cbf: top10CBF,
       popularity: top10Pop
     };
     applyConsensusBadges(top10Map);
@@ -1518,12 +1573,59 @@
     const container = document.getElementById('head-to-head-columns');
     if (!container || !window.MOCK_DATA) return;
 
-    const modelsMeta = window.MOCK_DATA.modelsMetadata || {};
+    const modelsMeta = Object.assign({}, window.MOCK_DATA.modelsMetadata || {});
+    if (modelsMeta.als) {
+      modelsMeta.als = Object.assign({}, modelsMeta.als, {
+        name: 'Spark ALS (Collaborative Filtering)',
+        badgeText: 'SPARK ALS (COLLABORATIVE)'
+      });
+    }
+    if (modelsMeta.kg) {
+      modelsMeta.kg = Object.assign({}, modelsMeta.kg, {
+        name: 'Knowledge Graph (P1+P2+P3)',
+        badgeText: 'KNOWLEDGE GRAPH (P1+P2+P3)'
+      });
+    }
+    if (modelsMeta.hybrid_rrf) {
+      modelsMeta.hybrid_rrf = Object.assign({}, modelsMeta.hybrid_rrf, {
+        name: 'Hybrid ALS + Knowledge Graph (RRF k=60)',
+        badgeText: 'HYBRID ALS + KG (RRF)'
+      });
+    }
+    if (modelsMeta.hybrid_weighted) {
+      modelsMeta.hybrid_weighted = Object.assign({}, modelsMeta.hybrid_weighted, {
+        name: 'Hybrid ALS + Knowledge Graph (Weighted)',
+        badgeText: 'HYBRID ALS + KG (WEIGHTED)'
+      });
+    }
+    if (modelsMeta.popularity) {
+      modelsMeta.popularity = Object.assign({}, modelsMeta.popularity, {
+        name: 'Popularity Count Baseline',
+        badgeText: 'POPULARITY BASELINE'
+      });
+    }
+    modelsMeta.pop_kg_rrf = {
+      badgeText: 'POPULARITY + KG (RRF)',
+      name: 'Hybrid Popularity + Knowledge Graph (RRF)',
+      hexColor: '#F59E0B',
+      executionTimeMs: 2.4,
+      noveltyBitsAvg: 7.45,
+      longTailRatio: 0.35
+    };
+    modelsMeta.cbf = {
+      badgeText: 'CONTENT-BASED FILTERING',
+      name: 'Content-Based Filtering (Genre + Genome)',
+      hexColor: '#38BDF8',
+      executionTimeMs: 1.8,
+      noveltyBitsAvg: 8.62,
+      longTailRatio: 0.48
+    };
+
     const recsResult = computeDynamicRecommendationsForLab(AcademicLabState.selectedUser);
     const top10ByModel = recsResult.top10ByModel || {};
     const isColdStartUser = Boolean(recsResult.isColdStart);
     const coverageMetrics = (window.MOCK_DATA.longTailData && window.MOCK_DATA.longTailData.coverageMetrics) || [];
-    const modelKeys = ['als', 'kg', 'hybrid_rrf', 'hybrid_weighted', 'popularity'];
+    const modelKeys = ['als', 'kg', 'hybrid_rrf', 'hybrid_weighted', 'pop_kg_rrf', 'cbf', 'popularity'];
 
     // Xác định Phim Mục Tiêu (Ground-Truth Leave-1-Last Target) cho từng đoàn hệ mẫu và Live Session (>=2 đánh giá)
     const GROUND_TRUTH_TARGETS = {
@@ -1780,15 +1882,22 @@
           <div>
             <!-- Đầu Cột -->
             <div class="model-column-header">
-              <div class="flex items-center justify-between">
-                <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-[#F59E0B]">
+              <div class="flex items-center justify-between gap-1.5">
+                <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-[#F59E0B] truncate">
                   ${meta.badgeText || mKey.toUpperCase()}
                 </span>
-                <span class="text-[10px] font-mono text-[#94A3B8]">
-                  ${meta.executionTimeMs} ms
-                </span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="text-[10px] font-mono text-[#94A3B8]">
+                    ${meta.executionTimeMs} ms
+                  </span>
+                  <button type="button"
+                          onclick="event.stopPropagation(); AcademicLab.showMethodIdea('${mKey}')"
+                          class="w-4 h-4 rounded-full bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-400/50 text-[10px] font-bold leading-none flex items-center justify-center transition-all cursor-pointer"
+                          title="Xem ý tưởng (Idea) của phương pháp ${meta.name}"
+                          aria-label="Ý tưởng phương pháp ${meta.name}">!</button>
+                </div>
               </div>
-              <h3 class="text-xs font-bold text-white mt-0.5 truncate">${meta.name}</h3>
+              <h3 class="text-xs font-bold text-white mt-0.5 leading-snug">${meta.name}</h3>
             </div>
 
             <!-- Danh Sách Phim -->
@@ -1857,7 +1966,7 @@
     const title = movie ? (movie.vietnameseTitle || movie.cleanTitle || movie.title) : `Phim #${mid}`;
 
     if (banner && textEl) {
-      textEl.textContent = `Đồng thuận ${matchedModels.length}/5 mô hình cho "${title}": ${matchedModels.join(' • ')}`;
+      textEl.textContent = `Đồng thuận ${matchedModels.length}/7 mô hình cho "${title}": ${matchedModels.join(' • ')}`;
       banner.classList.remove('hidden');
     }
 
@@ -1928,12 +2037,14 @@
 
     const recsResult = computeDynamicRecommendationsForLab(AcademicLabState.selectedUser);
     const top10ByModel = recsResult.top10ByModel || {};
-    const models = ['als', 'kg', 'hybrid_rrf', 'hybrid_weighted', 'popularity'];
+    const models = ['als', 'kg', 'hybrid_rrf', 'hybrid_weighted', 'pop_kg_rrf', 'cbf', 'popularity'];
     const modelLabels = {
       als: 'Spark ALS',
       kg: 'Knowledge Graph',
-      hybrid_rrf: 'Hybrid RRF',
-      hybrid_weighted: 'Hybrid Weighted',
+      hybrid_rrf: 'ALS + KG (RRF)',
+      hybrid_weighted: 'ALS + KG (Weighted)',
+      pop_kg_rrf: 'Pop + KG (RRF)',
+      cbf: 'CBF (TF-IDF)',
       popularity: 'Popularity'
     };
 
@@ -2149,9 +2260,91 @@
    * NDCG@10, Hit Rate@10, Precision@10, MAP (Mean Average Precision) và Danh mục phủ sóng (Catalog Coverage).
    * Tự động làm nổi bật mô hình đạt hiệu năng cao nhất trên từng tiêu chí.
    */
-  function renderOfflineBenchmarks() {
+  let currentBenchmarkProtocol = 'active_user';
+
+  function switchBenchmarkProtocol(protocolKey) {
+    currentBenchmarkProtocol = protocolKey || 'active_user';
+    renderOfflineBenchmarks(currentBenchmarkProtocol);
+  }
+
+  function renderOfflineBenchmarks(protocolKey) {
     const tbody = document.getElementById('offline-benchmarks-tbody');
     if (!tbody) return;
+
+    const proto = protocolKey || currentBenchmarkProtocol || 'active_user';
+    const badgeEl = document.getElementById('offline-benchmarks-cohort-badge');
+    const subEl = document.getElementById('offline-benchmarks-subtitle');
+    const noteEl = document.getElementById('offline-benchmarks-status-note');
+
+    if (proto !== 'active_user') {
+      let metrics = [];
+      if (proto === 'unified_2000') {
+        if (badgeEl) badgeEl.textContent = '2.000 Khán giả (Reported)';
+        if (subEl) subEl.textContent = 'Số liệu đối chứng hợp nhất trên 2.000 người dùng (K=10) theo Report Mục 4.3 — Reported / Not Yet Reproduced';
+        if (noteEl) noteEl.innerHTML = '<span class="text-amber-400 font-bold">[Reported / Not Yet Reproduced]</span> Bảng 3 Report (2.000 users): Popularity Count (6.30%), CBF Genre+Genome (2.65%), KG P1+P2+P3 (5.95%), Hybrid Popularity + KG (RRF: 7.90%). Spark ALS & ALS+KG không có trong bảng này.';
+        metrics = [
+          { name: 'Hit Rate @ 10 (Reported)', metric: 'HR@10 (2.000u)', als: '—', kg: '0.0595 (119)', rrf: '—', weighted: '—', pop_kg_rrf: '0.0790 (158)', cbf: '0.0265 (53)', pop: '0.0630 (126)', best: 'Pop+KG (Reported)' },
+          { name: 'Normalized DCG @ 10 (Reported)', metric: 'NDCG@10 (2.000u)', als: '—', kg: '0.0320', rrf: '—', weighted: '—', pop_kg_rrf: '0.0418', cbf: '0.0161', pop: '0.0339', best: 'Pop+KG (Reported)' },
+          { name: 'Mean Reciprocal Rank @ 10', metric: 'MRR@10 (2.000u)', als: '—', kg: '0.0236', rrf: '—', weighted: '—', pop_kg_rrf: '0.0305', cbf: '0.0130', pop: '0.0252', best: 'Pop+KG (Reported)' },
+          { name: 'Catalog Coverage @ 10 (Unique)', metric: 'Coverage@10', als: '—', kg: '2,136', rrf: '—', weighted: '—', pop_kg_rrf: '1,183', cbf: '2,489', pop: '121', best: 'CBF (2,489)' }
+        ];
+      } else if (proto === 'full_111211') {
+        if (badgeEl) badgeEl.textContent = '111.211 Khán giả (M08)';
+        if (subEl) subEl.textContent = 'Đo lường xác thực toàn bộ 111.211 người dùng tập Frozen Test Leave-1-Last (Verified từ artifacts/als/m08/m08_test_benchmark_results.json)';
+        if (noteEl) noteEl.innerHTML = '<span class="text-emerald-400 font-bold">[Verified M08]</span> Spark ALS đạt 1 hit / 111.211 users (Long-Tail Fluke Bias); Popularity Count đạt 5.958 hits @10. Nhánh KG, CBF & Hybrid chạy đánh giá trên Validation Pilot, chưa chạy full 111k users.';
+        metrics = [
+          { name: 'Hit Rate @ 5', metric: 'HR@5 (111,211u)', als: '0.000009 (1 hit)', kg: '— (Pilot Scope)', rrf: '— (Pilot Scope)', weighted: '— (Pilot Scope)', pop_kg_rrf: '— (Pilot Scope)', cbf: '— (Pilot Scope)', pop: '0.0326 (3,628)', best: 'Popularity' },
+          { name: 'Normalized DCG @ 5', metric: 'NDCG@5 (111,211u)', als: '0.000006', kg: '—', rrf: '—', weighted: '—', pop_kg_rrf: '—', cbf: '—', pop: '0.0205', best: 'Popularity' },
+          { name: 'Hit Rate @ 10', metric: 'HR@10 (111,211u)', als: '0.000009 (1 hit)', kg: '— (Pilot Scope)', rrf: '— (Pilot Scope)', weighted: '— (Pilot Scope)', pop_kg_rrf: '— (Pilot Scope)', cbf: '— (Pilot Scope)', pop: '0.0536 (5,958)', best: 'Popularity' },
+          { name: 'Normalized DCG @ 10', metric: 'NDCG@10 (111,211u)', als: '0.000006', kg: '—', rrf: '—', weighted: '—', pop_kg_rrf: '—', cbf: '—', pop: '0.0272', best: 'Popularity' },
+          { name: 'Mean Reciprocal Rank @ 10', metric: 'MRR@10 (111,211u)', als: '0.000004', kg: '—', rrf: '—', weighted: '—', pop_kg_rrf: '—', cbf: '—', pop: '0.0193', best: 'Popularity' },
+          { name: 'Hit Rate @ 20', metric: 'HR@20 (111,211u)', als: '0.000009 (1 hit)', kg: '—', rrf: '—', weighted: '—', pop_kg_rrf: '—', cbf: '—', pop: '0.0861 (9,570)', best: 'Popularity' },
+          { name: 'Catalog Coverage @ 10', metric: 'Unique Movies@10', als: '34', kg: '—', rrf: '—', weighted: '—', pop_kg_rrf: '—', cbf: '—', pop: '317', best: 'Popularity' }
+        ];
+      } else {
+        if (badgeEl) badgeEl.textContent = '132 Khán giả (Pilot)';
+        if (subEl) subEl.textContent = 'Đo lường trên đoàn hệ 132 người dùng có đánh giá tích cực theo phân rã thời gian (Temporal Leave-1-Last Split)';
+        if (noteEl) noteEl.innerHTML = '<span class="text-emerald-400 font-bold">[Verified Pilot]</span> Nguồn dữ liệu xác thực từ expanded_validation_results.json (132u) & popularity_kg_benchmark_results.json (Pop+KG RRF: HR@10=0.1212). CBF lấy từ Pilot 71u (HR@10=0.0563).';
+        const baseMetrics = (window.MOCK_DATA && window.MOCK_DATA.offlineBenchmarks && window.MOCK_DATA.offlineBenchmarks.metrics) || [];
+        const popKgMap = { 'HR@10': '0.1212', 'NDCG@10': '0.0639', 'MRR@10': '0.0465', 'Catalog_Coverage@10': '260' };
+        const cbfMap = { 'HR@5': '0.0423*', 'HR@10': '0.0563*', 'HR@20': '0.0986*', 'NDCG@10': '0.0265*', 'MRR@10': '0.0165*', 'Catalog_Coverage@10': '364*' };
+        metrics = baseMetrics.map(r => Object.assign({}, r, {
+          pop_kg_rrf: popKgMap[r.metric] || '—',
+          cbf: cbfMap[r.metric] || '—'
+        }));
+      }
+
+      let rowsHtml = '';
+      metrics.forEach(row => {
+        const bestModel = row.best || 'KG';
+        rowsHtml += `
+          <tr class="hover:bg-[rgba(255,255,255,0.03)] transition-colors">
+            <td class="py-2.5 px-3 font-semibold text-white">
+              <div>${row.name}</div>
+              <div class="text-[10px] text-[#64748B] font-mono">${row.metric}</div>
+            </td>
+            <td class="py-2.5 px-3 text-[#BAE6FD] tabular-nums">${row.als}</td>
+            <td class="py-2.5 px-3 text-[#A7F3D0] tabular-nums font-semibold">${row.kg}</td>
+            <td class="py-2.5 px-3 text-[#FDE68A] tabular-nums font-semibold">${row.rrf}</td>
+            <td class="py-2.5 px-3 text-[#FED7AA] tabular-nums">${row.weighted}</td>
+            <td class="py-2.5 px-3 text-[#FBBF24] tabular-nums font-semibold">${row.pop_kg_rrf || '—'}</td>
+            <td class="py-2.5 px-3 text-[#7DD3FC] tabular-nums">${row.cbf || '—'}</td>
+            <td class="py-2.5 px-3 text-[#D6D3D1] tabular-nums">${row.pop}</td>
+            <td class="py-2.5 px-3 text-right">
+              <span class="px-2 py-0.5 rounded bg-[rgba(16,185,129,0.15)] text-[#A7F3D0] border border-[rgba(16,185,129,0.35)] font-bold text-[11px]">
+                ${bestModel}
+              </span>
+            </td>
+          </tr>
+        `;
+      });
+      tbody.innerHTML = rowsHtml;
+      return;
+    }
+
+    if (noteEl) {
+      noteEl.innerHTML = '<span class="text-emerald-400 font-bold">[Live Matching]</span> Bảng chỉ số tự động tính toán và khớp 100% với kết quả 7 thuật toán ở Mục 3.';
+    }
 
     const activeUser = AcademicLabState.selectedUser;
     const recsResult = computeDynamicRecommendationsForLab(activeUser);
@@ -2168,8 +2361,6 @@
       : (GROUND_TRUTH_TARGETS[activeUser] || null);
 
     // Cập nhật Badge & Subtitle cho khớp đúng tài khoản đang chọn
-    const badgeEl = document.getElementById('offline-benchmarks-cohort-badge');
-    const subEl = document.getElementById('offline-benchmarks-subtitle');
     if (badgeEl) {
       badgeEl.textContent = recsResult.userBadge || activeUser;
     }
@@ -2183,12 +2374,14 @@
       }
     }
 
-    const modelOrder = ['als', 'kg', 'hybrid_rrf', 'hybrid_weighted', 'popularity'];
+    const modelOrder = ['als', 'kg', 'hybrid_rrf', 'hybrid_weighted', 'pop_kg_rrf', 'cbf', 'popularity'];
     const modelNames = {
       als: 'Spark ALS',
       kg: 'KG',
-      hybrid_rrf: 'Hybrid RRF',
-      hybrid_weighted: 'Hybrid Weighted',
+      hybrid_rrf: 'ALS+KG RRF',
+      hybrid_weighted: 'ALS+KG Weighted',
+      pop_kg_rrf: 'Pop+KG RRF',
+      cbf: 'CBF TF-IDF',
       popularity: 'Popularity'
     };
 
@@ -2303,6 +2496,8 @@
           <td class="py-2.5 px-3 text-[#A7F3D0] tabular-nums font-semibold">${statsMap.kg[row.field]}${sfx}</td>
           <td class="py-2.5 px-3 text-[#FDE68A] tabular-nums font-semibold">${statsMap.hybrid_rrf[row.field]}${sfx}</td>
           <td class="py-2.5 px-3 text-[#FED7AA] tabular-nums">${statsMap.hybrid_weighted[row.field]}${sfx}</td>
+          <td class="py-2.5 px-3 text-[#FBBF24] tabular-nums font-semibold">${statsMap.pop_kg_rrf[row.field]}${sfx}</td>
+          <td class="py-2.5 px-3 text-[#7DD3FC] tabular-nums">${statsMap.cbf[row.field]}${sfx}</td>
           <td class="py-2.5 px-3 text-[#D6D3D1] tabular-nums">${statsMap.popularity[row.field]}${sfx}</td>
           <td class="py-2.5 px-3 text-right">
             <span class="px-2 py-0.5 rounded bg-[rgba(16,185,129,0.15)] text-[#A7F3D0] border border-[rgba(16,185,129,0.35)] font-bold text-[11px]">
@@ -2314,6 +2509,50 @@
     });
 
     tbody.innerHTML = rowsHtml;
+  }
+
+  function renderKGAblationStudy() {
+    const container = document.getElementById('kg-ablation-chart-container');
+    if (!container) return;
+
+    const ablationRows = [
+      { label: 'CBF (Genre + Genome TF-IDF)', hr10: 0.0563, ndcg10: 0.0265, cov10: '364 phim', status: 'Verified Pilot (71u)', color: '#38BDF8' },
+      { label: 'P2 Only (Genome Tag Metapath)', hr10: 0.0423, ndcg10: 0.0310, cov10: 'Reported', status: 'Reported (Component)', color: '#60A5FA' },
+      { label: 'P1 + P2 (Genre + Genome KG)', hr10: 0.0563, ndcg10: 0.0425, cov10: '316 phim', status: 'Verified Pilot (71u)', color: '#34D399' },
+      { label: 'P3 Only (Collaborative Metapath)', hr10: 0.0704, ndcg10: 0.0490, cov10: 'Reported', status: 'Reported (Component)', color: '#FBBF24' },
+      { label: 'P2 + P3 (Genome + Collaborative)', hr10: 0.0986, ndcg10: 0.0620, cov10: 'Reported', status: 'Reported (Component)', color: '#F59E0B' },
+      { label: 'KG Đầy Đủ (P1 + P2 + P3)', hr10: 0.1127, ndcg10: 0.0735, cov10: '282 phim', status: 'Verified Pilot (71u)', color: '#10B981' }
+    ];
+
+    let html = '';
+    ablationRows.forEach(r => {
+      const hrWidth = Math.round((r.hr10 / 0.12) * 100);
+      const ndcgWidth = Math.round((r.ndcg10 / 0.08) * 100);
+      html += `
+        <div class="space-y-1.5 border-b border-[rgba(255,255,255,0.04)] pb-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div class="flex items-center gap-2">
+              <span class="text-white font-semibold">${r.label}</span>
+              <span class="px-1.5 py-0.5 rounded text-[9px] font-mono ${r.status.startsWith('Verified') ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}">${r.status}</span>
+            </div>
+            <div class="flex items-center gap-3 font-mono text-[10px]">
+              <span class="text-[#BAE6FD]">HR@10: ${(r.hr10 * 100).toFixed(2)}%</span>
+              <span class="text-[#FDE68A]">NDCG@10: ${r.ndcg10.toFixed(4)}</span>
+              <span class="text-[#94A3B8]">Cov@10: ${r.cov10}</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="w-full h-1.5 rounded bg-[#141A24] overflow-hidden" title="HR@10: ${(r.hr10 * 100).toFixed(2)}%">
+              <div class="h-full rounded" style="width: ${Math.max(4, hrWidth)}%; background-color: ${r.color};"></div>
+            </div>
+            <div class="w-full h-1.5 rounded bg-[#141A24] overflow-hidden" title="NDCG@10: ${r.ndcg10.toFixed(4)}">
+              <div class="h-full bg-[#F59E0B] rounded" style="width: ${Math.max(4, ndcgWidth)}%;"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+    container.innerHTML = html;
   }
 
   // =========================================================================
@@ -2379,9 +2618,11 @@
     const top10ByModel = recsResult.top10ByModel || {};
     const defs = [
       { id: 'popularity', name: 'Popularity Baseline' },
+      { id: 'cbf', name: 'CBF Genre + Genome' },
       { id: 'als', name: 'Spark ALS Champion' },
-      { id: 'hybrid_rrf', name: 'Hybrid RRF (k=60)' },
-      { id: 'hybrid_weighted', name: 'Hybrid Weighted (50/50)' },
+      { id: 'hybrid_rrf', name: 'ALS + KG (RRF k=60)' },
+      { id: 'hybrid_weighted', name: 'ALS + KG (Weighted)' },
+      { id: 'pop_kg_rrf', name: 'Hybrid Pop + KG (RRF)' },
       { id: 'kg', name: 'Knowledge Graph (P1+P2+P3)' }
     ];
 
@@ -2451,11 +2692,13 @@
   // =========================================================================
 
   const WIREFRAME_ALGORITHMS = [
-    { id: 'popularity',      name: 'Popularity Baseline', shortName: 'Popularity' },
-    { id: 'als',             name: 'Spark ALS',           shortName: 'Spark ALS' },
-    { id: 'kg',              name: 'Knowledge Graph',     shortName: 'Knowledge Graph' },
-    { id: 'hybrid_rrf',      name: 'Hybrid RRF (k=60)',   shortName: 'Hybrid RRF' },
-    { id: 'hybrid_weighted', name: 'Hybrid Weighted',     shortName: 'Hybrid Weighted' }
+    { id: 'popularity',      name: 'Popularity Count Baseline',                  shortName: 'Popularity' },
+    { id: 'cbf',             name: 'Content-Based Filtering (Genre + Genome)',   shortName: 'Content-Based' },
+    { id: 'als',             name: 'Spark ALS (Collaborative Filtering)',        shortName: 'Spark ALS' },
+    { id: 'kg',              name: 'Knowledge Graph (P1+P2+P3)',                 shortName: 'Knowledge Graph' },
+    { id: 'hybrid_rrf',      name: 'Hybrid ALS + Knowledge Graph (RRF k=60)',    shortName: 'ALS+KG RRF' },
+    { id: 'hybrid_weighted', name: 'Hybrid ALS + Knowledge Graph (Weighted)',    shortName: 'ALS+KG Weighted' },
+    { id: 'pop_kg_rrf',      name: 'Hybrid Popularity + Knowledge Graph (RRF)',  shortName: 'Pop+KG RRF' }
   ];
 
   let currentSelectedAlgorithm = 'kg';
@@ -2872,7 +3115,7 @@
     const metric2Label = hasLeave1LastTarget ? 'NDCG@10 (Thứ hạng)' : 'Độ Mới Lạ (Novelty)';
     const metric3Label = 'Độ Đa Dạng Thể Loại';
 
-    const svgWidth = 640;
+    const svgWidth = 760;
     const svgHeight = 220;
     const padLeft = 40;
     const padRight = 20;
@@ -2884,7 +3127,7 @@
 
     const numGroups = benchmarks.length;
     const groupWidth = chartWidth / numGroups;
-    const barWidth = 16;
+    const barWidth = 14;
     const barGap = 4;
 
     let gridLines = '';
@@ -2952,7 +3195,7 @@
       if (!hasLeave1LastTarget) {
         const numR = recsResult.numRatings || 0;
         if (numR === 0) {
-          conclusionEl.innerHTML = `<span class="text-rose-400 font-semibold">Tài khoản cá nhân (Live Session • 0 đánh giá):</span> Spark ALS bằng 0.00 do chưa có dữ liệu tương tác (Cold-Start). Hãy chấm sao ở Trang 1 để xem cả 5 mô hình tính toán lại theo gu của bạn.`;
+          conclusionEl.innerHTML = `<span class="text-rose-400 font-semibold">Tài khoản cá nhân (Live Session • 0 đánh giá):</span> Spark ALS bằng 0.00 do chưa có dữ liệu tương tác (Cold-Start). Hãy chấm sao ở Trang 1 để xem cả 7 mô hình tính toán lại theo gu của bạn.`;
         } else {
           const kgItem = benchmarks.find(b => b.id === 'kg') || { recall: 0, coverage: 0 };
           const popItem = benchmarks.find(b => b.id === 'popularity') || { recall: 0 };
@@ -3154,6 +3397,7 @@
     updateSidebarMeta();
     renderCorrelationHeatmap();
     renderOfflineBenchmarks();
+    renderKGAblationStudy();
     renderColdStartDiagnostics();
     renderLongTailDiagnostics();
   }
@@ -3424,6 +3668,113 @@
     }
   }
 
+  const METHOD_IDEAS_GUIDE = {
+    als: {
+      title: 'Spark ALS (Alternating Least Squares — Collaborative Filtering)',
+      category: 'Lọc cộng tác ma trận thừa số ẩn (Matrix Factorization)',
+      idea: 'Phân rã ma trận đánh giá User × Movie (MovieLens 25M) thành hai ma trận vector đặc trưng ẩn User (U) và Item (V). Dự đoán mức độ hợp gu bằng tích vô hướng U · V^T dựa trên những người dùng có hành vi chấm sao giống nhau.',
+      formula: 'r_hat(u, i) = u_u^T · v_i  (Tối ưu trên Apache Spark MLlib)',
+      pros: 'Phát hiện sở thích ẩn tinh tế khi người dùng có nhiều lịch sử đánh giá.',
+      cons: 'Gặp vấn đề Cold-Start (không gợi ý được nếu user chưa chấm phim) và thiên lệch về phim phổ biến.'
+    },
+    kg: {
+      title: 'Knowledge Graph Multi-Hop (P1 + P2 + P3)',
+      category: 'Đồ thị tri thức ngữ nghĩa đa bước (EmbeddedKnowledgeGraph)',
+      idea: 'Kết nối Phim ↔ Thể loại (P1), Phim ↔ Tag Genome cảm xúc (P2) và Phim ↔ Đạo diễn / Diễn viên (P3) trong đồ thị tri thức. Lan truyền tín hiệu từ các phim người dùng thích qua các đường đi ngữ nghĩa đa bước để giải thích rõ "Vì sao gợi ý phim này".',
+      formula: 'Score_KG(u, i) = w1·Sim_Genre(P1) + w2·Sim_Genome(P2) + w3·Sim_Person(P3)',
+      pros: 'Hoạt động ngay từ 1–2 phim đầu (giảm Cold-Start), độ phủ danh mục cao và giải thích trực quan qua Graph.',
+      cons: 'Dễ gợi ý quá an toàn trong cùng cụm thể loại/diễn viên nếu không kết hợp Lọc cộng tác.'
+    },
+    hybrid_rrf: {
+      title: 'Hybrid ALS + Knowledge Graph (Reciprocal Rank Fusion, k=60)',
+      category: 'Hợp nhất xếp hạng phi tham số (Rank-Based Fusion)',
+      idea: 'Thay vì trộn điểm thô khác thang đo (ALS ~ 0..5, KG ~ 0..1), RRF cộng nghịch đảo thứ hạng từ cả hai mô hình. Phim xuất hiện cao đồng thời ở cả ALS lẫn KG sẽ bật lên top đầu ổn định.',
+      formula: 'RRF_Score(d) = 1 / (60 + Rank_ALS(d)) + 1 / (60 + Rank_KG(d))',
+      pros: 'Không nhạy cảm với chênh lệch thang điểm giữa các mô hình, cân bằng tốt giữa độ chính xác và độ bao phủ.',
+      cons: 'Bỏ qua độ chênh lệch biên độ điểm chi tiết bên trong mỗi danh sách.'
+    },
+    hybrid_weighted: {
+      title: 'Hybrid ALS + Knowledge Graph (Weighted Linear Fusion)',
+      category: 'Hợp nhất trọng số tuyến tính (Score-Based Fusion)',
+      idea: 'Chuẩn hóa Min-Max điểm số của Spark ALS và Knowledge Graph về cùng đoạn [0, 1], sau đó lấy tổ hợp tuyến tính theo trọng số (0.55 ALS + 0.45 KG trên Demo; 0.50 / 0.50 trên API) để điều chỉnh tỷ trọng giữa hành vi cộng đồng và ngữ nghĩa tri thức.',
+      formula: 'Score_Hybrid(d) = 0.55 · S_norm_ALS(d) + 0.45 · S_norm_KG(d)',
+      pros: 'Giữ được độ tự tin chi tiết của điểm dự đoán từ từng mô hình và dễ tinh chỉnh trọng số.',
+      cons: 'Phụ thuộc phép chuẩn hóa Min-Max khi tập ứng viên thay đổi.'
+    },
+    pop_kg_rrf: {
+      title: 'Hybrid Popularity + Knowledge Graph (RRF, k=60)',
+      category: 'Hợp nhất Phim Phổ Biến + Đồ Thị Tri Thức',
+      idea: 'Khi Spark ALS yếu (người dùng mới có rất ít đánh giá), kết hợp độ nổi tiếng toàn cục (Popularity Count) với tín hiệu cá nhân hóa ngữ nghĩa từ Knowledge Graph bằng RRF k=60 để vừa đảm bảo phim hay được cộng đồng kiểm chứng, vừa đúng gu nội dung.',
+      formula: 'Score(d) = 1 / (60 + Rank_Popularity(d)) + 1 / (60 + Rank_KG(d))',
+      pros: 'Cực kỳ hiệu quả cho người dùng mới (ít tương tác), vượt trội Popularity thuần về tính cá nhân hóa.',
+      cons: 'Có xu hướng nghiêng về nhóm phim nổi tiếng hơn so với KG thuần.'
+    },
+    cbf: {
+      title: 'Content-Based Filtering (Genre + Tag Genome TF-IDF)',
+      category: 'Lọc dựa trên nội dung (Content-Based Baseline)',
+      idea: 'Xây dựng vector hồ sơ nội dung của phim từ Thể loại (Genre) và các đặc trưng Tag Genome (TF-IDF), sau đó đo độ tương đồng Cosine giữa hồ sơ các phim người dùng đã chấm cao với kho phim ứng viên.',
+      formula: 'Score_CBF(u, i) = Cosine(Profile_Genre_Genome(u), Vector_Movie(i))',
+      pros: 'Độc lập hoàn toàn với dữ liệu người dùng khác, giải thích dễ dàng theo từ khóa nội dung.',
+      cons: 'Không khai thác được quan hệ cộng tác ẩn (Collaborative) và đồ thị người nổi tiếng (P3).'
+    },
+    popularity: {
+      title: 'Popularity Count Baseline (M03)',
+      category: 'Đường cơ sở phi cá nhân hóa (Non-Personalized Baseline)',
+      idea: 'Xếp hạng toàn bộ kho phim theo tổng số lượt đánh giá và độ phổ biến thực tế trong MovieLens 25M mà không dùng thông tin cá nhân của người dùng. Dùng làm mốc đối chứng (Baseline) để chứng minh các mô hình cá nhân hóa thực sự mang lại giá trị.',
+      formula: 'Score_Pop(i) = log(1 + RatingCount(i))  (loại trừ phim đã xem)',
+      pros: 'Tốc độ tức thời (~0.025 ms), không bị Cold-Start, Hit Rate cơ bản cao trên nhóm phim đại chúng.',
+      cons: 'Mọi người dùng đều nhận danh sách giống nhau, tỷ lệ phim ngách (Long-tail) và độ mới lạ thấp.'
+    }
+  };
+
+  function showMethodIdea(modelKey) {
+    const info = METHOD_IDEAS_GUIDE[modelKey];
+    if (!info) return;
+    let modal = document.getElementById('method-idea-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'method-idea-modal';
+      modal.className = 'fixed inset-0 z-[9999] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 hidden';
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.add('hidden');
+      });
+      document.body.appendChild(modal);
+    }
+    modal.innerHTML = `
+      <div class="max-w-xl w-full rounded-2xl bg-[#0F141C] border border-amber-500/40 shadow-2xl p-5 space-y-4 text-sm text-slate-200">
+        <div class="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+          <div>
+            <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40 font-mono text-[10px] font-bold uppercase">Ý TƯỞNG PHƯƠNG PHÁP (IDEA)</span>
+            <h3 class="text-base font-bold text-white mt-1.5">${info.title}</h3>
+            <p class="text-xs text-slate-400 mt-0.5">${info.category}</p>
+          </div>
+          <button type="button" onclick="document.getElementById('method-idea-modal').classList.add('hidden')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white text-xs font-semibold cursor-pointer">Đóng</button>
+        </div>
+        <div class="space-y-3 text-xs leading-relaxed">
+          <div class="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+            <div class="text-amber-300 font-semibold mb-1">💡 Ý tưởng cốt lõi</div>
+            <p class="text-slate-200">${info.idea}</p>
+          </div>
+          <div class="p-3 rounded-xl bg-black/40 border border-white/10 font-mono text-[11px] text-emerald-300">
+            <div class="text-slate-400 font-sans font-semibold mb-1">📐 Công thức / Cơ chế tính điểm</div>
+            <div>${info.formula}</div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+              <div class="text-emerald-300 font-semibold mb-1">✅ Ưu điểm</div>
+              <p class="text-slate-300">${info.pros}</p>
+            </div>
+            <div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25">
+              <div class="text-rose-300 font-semibold mb-1">⚠️ Hạn chế</div>
+              <p class="text-slate-300">${info.cons}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    modal.classList.remove('hidden');
+  }
+
   // Công khai đối tượng AcademicLab phục vụ kiểm thử và giám sát
   window.AcademicLab = {
     state: AcademicLabState,
@@ -3435,10 +3786,13 @@
     renderHeadToHeadComparison,
     renderCorrelationHeatmap,
     renderOfflineBenchmarks,
+    switchBenchmarkProtocol,
+    renderKGAblationStudy,
     renderColdStartDiagnostics,
     renderLongTailDiagnostics,
     selectAlgorithm: selectAlgorithm,
     selectTargetMovie: selectTargetMovie,
+    showMethodIdea: showMethodIdea,
     renderGroupedBarChart: renderEvaluationChart,
     renderKnowledgeGraphDiagram: renderKnowledgeGraphDiagram,
     renderTop10Filmstrip: renderTop10Filmstrip,

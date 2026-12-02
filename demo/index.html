@@ -575,11 +575,11 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
                 </a>
                 <a href="#academic-block-3" class="side-lab-nav-item flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-white/[0.04] transition-all">
                   <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-                  <span class="truncate">3. Đối Đầu 5 Thuật Toán</span>
+                  <span class="truncate">3. Đối Đầu 7 Thuật Toán</span>
                 </a>
                 <a href="#academic-block-4" class="side-lab-nav-item flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-white/[0.04] transition-all">
                   <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
-                  <span class="truncate">4. Ma Trận Tương Quan 5x5</span>
+                  <span class="truncate">4. Ma Trận Tương Quan 7x7</span>
                 </a>
                 <a href="#academic-block-5" class="side-lab-nav-item flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-white/[0.04] transition-all">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
@@ -637,7 +637,7 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
               <span class="text-xs font-mono px-2 py-0.5 rounded bg-[#1B2230] text-[#FDE68A] border border-[rgba(217,119,6,0.35)]">HỌC THUẬT</span>
             </div>
             <p class="text-xs text-[#94A3B8] mt-1">
-              Phân tích đối đầu song song 5 thuật toán, đo lường hệ số tương quan thứ hạng Spearman [-1.0, 1.0], tương đồng Jaccard và trực quan hóa không gian nhúng 3D.
+              Phân tích đối đầu song song 7 thuật toán, đo lường hệ số tương quan thứ hạng Spearman [-1.0, 1.0], tương đồng Jaccard và trực quan hóa không gian nhúng 3D.
             </p>
           </div>
 
@@ -836,21 +836,29 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
         </div>
       </section>
 
-      <!-- SO SÁNH ĐỐI ĐẦU TOP-10 SONG SONG GIỮA 5 THUẬT TOÁN (HOVER INTERLOCK) -->
+      <!-- SO SÁNH ĐỐI ĐẦU TOP-10 SONG SONG GIỮA 7 THUẬT TOÁN (HOVER INTERLOCK) -->
       <section class="space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 class="text-lg font-medium text-white flex items-center gap-2 font-serif">
               <span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span>
-              So Sánh Đối Đầu Top-10 Song Song Giữa 5 Mô Hình
+              So Sánh Đối Đầu Top-10 Song Song Giữa 7 Mô Hình
             </h2>
-            <p class="text-xs text-[#94A3B8]">Danh sách 10 tác phẩm đề xuất hàng đầu từ các mô hình khác nhau.</p>
+            <p class="text-xs text-[#94A3B8]">Danh sách 10 tác phẩm đề xuất hàng đầu từ cả 7 mô hình (kéo ngang hoặc bấm ← / → để xem đầy đủ).</p>
           </div>
 
-          <!-- Dynamic Interlock Info Banner -->
-          <div id="interlock-status-banner" class="hidden px-3 py-1.5 rounded-lg bg-[rgba(217,119,6,0.15)] border border-[rgba(217,119,6,0.4)] text-xs font-mono text-[#FDE68A] flex items-center gap-2 animate-pulse">
-            <span class="w-1.5 h-1.5 rounded-full bg-[#F59E0B]"></span>
-            <span id="interlock-status-text">Đang đồng bộ thứ hạng...</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Dynamic Interlock Info Banner -->
+            <div id="interlock-status-banner" class="hidden px-3 py-1.5 rounded-lg bg-[rgba(217,119,6,0.15)] border border-[rgba(217,119,6,0.4)] text-xs font-mono text-[#FDE68A] flex items-center gap-2 animate-pulse">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#F59E0B]"></span>
+              <span id="interlock-status-text">Đang đồng bộ thứ hạng...</span>
+            </div>
+            <!-- Nút cuộn ngang nhanh cho 7 cột -->
+            <div class="inline-flex items-center gap-1 bg-[#0F141C] border border-[rgba(255,255,255,0.1)] rounded-lg px-2 py-1 text-[11px] text-[#94A3B8]">
+              <span class="font-mono text-[#FDE68A] mr-1">7 mô hình</span>
+              <button type="button" onclick="document.getElementById('head-to-head-scroll-wrap')?.scrollBy({left: -460, behavior: 'smooth'})" class="px-1.5 py-0.5 rounded bg-white/[0.05] hover:bg-amber-500/20 text-white transition-colors cursor-pointer" title="Cuộn trái">←</button>
+              <button type="button" onclick="document.getElementById('head-to-head-scroll-wrap')?.scrollBy({left: 460, behavior: 'smooth'})" class="px-1.5 py-0.5 rounded bg-white/[0.05] hover:bg-amber-500/20 text-white transition-colors cursor-pointer" title="Cuộn phải xem thêm mô hình">→</button>
+            </div>
           </div>
         </div>
 
@@ -863,26 +871,26 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
           </div>
           <div class="flex items-center gap-2.5">
             <span class="px-2 py-0.5 rounded bg-[rgba(234,88,12,0.15)] text-[#EA580C] border border-[rgba(234,88,12,0.35)] font-mono text-[10px] font-bold">WEIGHTED FUSION</span>
-            <span class="font-mono text-[11px] text-[#CBD5E1]">Score_Hybrid = 0.1 · S_norm_ALS + 0.9 · S_norm_KG</span>
+            <span class="font-mono text-[11px] text-[#CBD5E1]">Score_Hybrid = 0.55 · S_norm_ALS + 0.45 · S_norm_KG (Demo) | 0.50 / 0.50 (API)</span>
           </div>
         </div>
 
-        <!-- 5 Columns Container with Responsive Scroll (ISS-06) -->
+        <!-- Columns Container with Responsive Horizontal Scroll -->
         <div id="live-session-status-banner" class="mb-4"></div>
-        <div class="overflow-x-auto pb-4 custom-scrollbar">
-          <div id="head-to-head-columns" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 min-w-[760px] lg:min-w-0">
+        <div id="head-to-head-scroll-wrap" class="overflow-x-auto pb-4 custom-scrollbar">
+          <div id="head-to-head-columns" class="grid grid-flow-col auto-cols-[minmax(258px,1fr)] gap-3.5">
             <!-- Được kết xuất động bằng JavaScript -->
           </div>
         </div>
       </section>
 
-      <!-- MA TRẬN NHIỆT TƯƠNG QUAN THỨ HẠNG & ĐỘ TRỰC GIAO (5X5 HEATMAP MATRIX) -->
+      <!-- MA TRẬN NHIỆT TƯƠNG QUAN THỨ HẠNG & ĐỘ TRỰC GIAO (7X7 HEATMAP MATRIX) -->
       <section class="glass-card p-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="text-lg font-medium text-white flex items-center gap-2 font-serif">
               <span class="w-2 h-2 rounded-full bg-[#D97706]"></span>
-              Ma Trận Tương Quan & Độ Trực Giao Thuật Toán (5x5 Matrix)
+              Ma Trận Tương Quan & Độ Trực Giao Thuật Toán (7x7 Matrix)
             </h2>
             <p class="text-xs text-[#94A3B8]">
               Đo lường mức độ đồng điệu thứ hạng và giao thoa ứng viên. Nhấp vào ô ma trận để mở danh sách phim trùng cụ thể.
@@ -939,12 +947,22 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
               Bảng Chỉ Số Kiểm Chuẩn Thực Nghiệm (Theo Tài Khoản Đang Chọn)
             </h2>
             <p id="offline-benchmarks-subtitle" class="text-xs text-[#94A3B8]">
-              Đối chiếu khớp 100% các chỉ số HR@K, NDCG@K, MRR@K, Coverage và Độ mới lạ từ kết quả 5 thuật toán ở Mục 3
+              Đối chiếu khớp 100% các chỉ số HR@K, NDCG@K, MRR@K, Coverage và Độ mới lạ từ kết quả 7 thuật toán ở Mục 3
             </p>
           </div>
-          <span id="offline-benchmarks-cohort-badge" class="px-2.5 py-1 rounded bg-[#0B0F14] border border-[rgba(255,255,255,0.08)] text-xs font-mono text-[#F59E0B] shrink-0">
-            Khán giả đang chọn
-          </span>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <span id="offline-benchmarks-cohort-badge" class="px-2.5 py-1 rounded bg-[#0B0F14] border border-[rgba(255,255,255,0.08)] text-xs font-mono text-[#F59E0B]">
+              Khán giả đang chọn
+            </span>
+            <select id="offline-benchmark-protocol-selector"
+                    onchange="AcademicLab.switchBenchmarkProtocol(this.value)"
+                    class="px-2.5 py-1 rounded bg-[#0B0F14] border border-[rgba(255,255,255,0.12)] text-xs font-mono text-[#A7F3D0] focus:outline-none cursor-pointer">
+              <option value="active_user" selected>Theo Tài Khoản Đang Chọn (Matching Mục 3)</option>
+              <option value="pilot_132">Validation Pilot — 132 users (Verified)</option>
+              <option value="unified_2000">Unified Test — 2.000 users (Reported / Not Yet Reproduced)</option>
+              <option value="full_111211">Full Test — 111.211 users (Verified M08)</option>
+            </select>
+          </div>
         </div>
 
         <!-- Bảng Dữ Liệu Benchmark -->
@@ -955,9 +973,11 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
                 <th class="py-2.5 px-3">Chỉ Số Đánh Giá</th>
                 <th class="py-2.5 px-3">Spark ALS</th>
                 <th class="py-2.5 px-3">Knowledge Graph</th>
-                <th class="py-2.5 px-3">Hybrid RRF (k=60)</th>
-                <th class="py-2.5 px-3">Hybrid Weighted</th>
-                <th class="py-2.5 px-3">Popularity Baseline</th>
+                <th class="py-2.5 px-3">ALS + KG (RRF)</th>
+                <th class="py-2.5 px-3">ALS + KG (Weighted)</th>
+                <th class="py-2.5 px-3">Popularity + KG (RRF)</th>
+                <th class="py-2.5 px-3">Content-Based (Genre+Genome)</th>
+                <th class="py-2.5 px-3">Popularity</th>
                 <th class="py-2.5 px-3 text-right">Mô Hình Dẫn Đầu</th>
               </tr>
             </thead>
@@ -966,6 +986,8 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
             </tbody>
           </table>
         </div>
+
+        <div id="offline-benchmarks-status-note" class="text-[11px] font-mono text-[#94A3B8] pt-1"></div>
 
         <!-- Ghi Chú Học Thuật (Footnote) Giải Trình Hit Rate ALS & Động Lực Hybrid RRF (Item 7) -->
         <div class="p-3.5 rounded-xl bg-[#0B0F14] border border-[rgba(2,132,199,0.3)] text-xs text-[#CBD5E1] flex items-start gap-3 mt-3 shadow-inner">
@@ -986,6 +1008,27 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
               <span class="text-[#BAE6FD]">Cosine Similarity: <strong>Cosine(u, v) = (u · v) / (||u|| · ||v||)</strong></span>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- NGHIÊN CỨU BÓC TÁCH THÀNH PHẦN ĐỒ THỊ TRI THỨC (KG ABLATION STUDY) -->
+      <section class="glass-card p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[rgba(255,255,255,0.06)] pb-3">
+          <div>
+            <h2 class="text-lg font-medium text-white flex items-center gap-2 font-serif">
+              <span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span>
+              Nghiên Cứu Bóc Tách Thành Phần Đồ Thị Tri Thức (KG Ablation Study)
+            </h2>
+            <p class="text-xs text-[#94A3B8]">
+              Đánh giá đóng góp từng siêu đường dẫn ngữ nghĩa từ Content-Based đến Knowledge Graph đầy đủ (P1+P2+P3)
+            </p>
+          </div>
+          <span class="px-2.5 py-1 rounded bg-[#0B0F14] border border-[rgba(255,255,255,0.08)] text-[11px] font-mono text-[#A7F3D0]">
+            Verified Pilot (71u) &amp; Reported Ablation
+          </span>
+        </div>
+        <div id="kg-ablation-chart-container" class="space-y-3">
+          <!-- Được kết xuất động bằng JavaScript -->
         </div>
       </section>
 
@@ -1403,7 +1446,7 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
 
               <!-- Chú giải phân tích học thuật -->
               <div id="evaluation-conclusion-box" class="p-2.5 rounded-lg bg-black/40 border border-white/5 text-[11px] text-slate-400 leading-relaxed font-mono">
-                <span class="text-amber-400 font-semibold">Kết luận thực nghiệm 5 mô hình:</span> Spark ALS đạt độ chính xác cao trên tương tác thưa (NDCG@10: 0.51), trong khi Knowledge Graph vượt trội về độ bao phủ danh mục (Coverage: 86%). Mô hình Hybrid RRF kết hợp sức mạnh cả hai đạt trạng thái cân bằng Pareto tối ưu (NDCG@10: 0.61, Coverage: 78%).
+                <span class="text-amber-400 font-semibold">Kết luận thực nghiệm 7 mô hình:</span> Đang đồng bộ kết quả thực nghiệm từ các mô hình đang chọn.
               </div>
             </section>
 
@@ -1425,7 +1468,7 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
                 </p>
               </div>
               <span class="px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-500/25 text-xs font-mono font-medium">
-                Apache Spark 3.5 • MLlib & GraphFrames
+                Apache Spark 3.5 MLlib • EmbeddedKG &amp; BLAS
               </span>
             </div>
 
@@ -1517,11 +1560,11 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
                       <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
                       <span>Knowledge Graph Multi-Hop</span>
                     </td>
-                    <td class="py-2.5 px-3 text-emerald-300">GraphFrames / Random Walk</td>
-                    <td class="py-2.5 px-3 text-amber-300 font-bold">78.4s</td>
+                    <td class="py-2.5 px-3 text-emerald-300">EmbeddedKnowledgeGraph (P1-P2-P3)</td>
+                    <td class="py-2.5 px-3 text-amber-300 font-bold">~0.8s (Cache)</td>
                     <td class="py-2.5 px-3">3.63ms</td>
-                    <td class="py-2.5 px-3">22.0 GB</td>
-                    <td class="py-2.5 px-3 text-slate-400">8 Exec, 32 vCPU cores</td>
+                    <td class="py-2.5 px-3">~8.4 MB (pkl.gz)</td>
+                    <td class="py-2.5 px-3 text-slate-400">In-Memory Inverted Index</td>
                     <td class="py-2.5 px-3 text-right"><span class="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">PRODUCTION</span></td>
                   </tr>
 
@@ -1539,11 +1582,11 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
                     <td class="py-2.5 px-3 text-right"><span class="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">OPTIMAL</span></td>
                   </tr>
 
-                  <!-- 5. Hybrid Weighted (50/50) -->
+                  <!-- 5. Hybrid Weighted (ALS + KG) -->
                   <tr id="perf-row-hybrid_weighted" class="hover:bg-white/[0.04] transition-all cursor-pointer" onclick="AcademicLab.selectAlgorithm('hybrid_weighted')">
                     <td class="py-2.5 px-3 font-semibold text-white flex items-center gap-2">
                       <span class="w-2 h-2 rounded-full bg-purple-400"></span>
-                      <span>Hybrid Weighted (50/50)</span>
+                      <span>Hybrid Weighted (ALS + KG)</span>
                     </td>
                     <td class="py-2.5 px-3 text-purple-300">Spark Min-Max Linear Combination</td>
                     <td class="py-2.5 px-3 text-amber-300 font-bold">6.5s</td>
