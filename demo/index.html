@@ -810,6 +810,22 @@ class="bg-transparent text-xs font-semibold text-slate-200 hover:text-white focu
           <div class="canvas-3d-wrapper relative overflow-hidden rounded-xl border border-[rgba(255,255,255,0.08)] bg-[#0B0F14] h-[520px]">
             <div id="vis-graph-container" class="w-full h-full"></div>
 
+            <!-- Trạng thái rỗng khi tài khoản chưa có đánh giá -->
+            <div id="vis-graph-empty-state" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0F14]/95 backdrop-blur-sm px-6 text-center">
+              <div class="w-14 h-14 rounded-2xl bg-[rgba(245,158,11,0.12)] border border-[rgba(245,158,11,0.3)] flex items-center justify-center text-2xl mb-4">
+                🕸️
+              </div>
+              <h4 id="vis-graph-empty-title" class="text-base font-bold text-white font-serif mb-2">
+                Chưa Có Dữ Liệu Đồ Thị Cá Nhân Hóa
+              </h4>
+              <p id="vis-graph-empty-desc" class="text-xs text-[#94A3B8] max-w-md leading-relaxed mb-4">
+                Tài khoản này chưa có lịch sử đánh giá phim nào (0 đánh giá). Hãy chấm điểm ít nhất 1 bộ phim ở tab Trải Nghiệm Điện Ảnh để hệ thống khởi tạo mạng lưới đồ thị tri thức.
+              </p>
+              <button onclick="if(window.MoodGraphApp && window.MoodGraphApp.switchMode) window.MoodGraphApp.switchMode('modeA');" class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#D97706] hover:bg-[#B45309] text-white transition-colors shadow">
+                Đi tới Trải Nghiệm Điện Ảnh để chấm điểm phim
+              </button>
+            </div>
+
             <!-- Bảng Điều Khiển vis-network -->
             <div class="canvas-3d-controls-overlay">
               <button onclick="if(window.KnowledgeGraphVisualizer) window.KnowledgeGraphVisualizer.resetCamera();" class="canvas-btn">

@@ -3484,19 +3484,9 @@
       visualizer3D.updateUserCenterForSelectedUser(userKey);
     }
 
-    // Cập nhật đồ thị tri thức tương tác vis-network
+    // Cập nhật đồ thị tri thức tương tác vis-network theo đúng tài khoản đang chọn
     if (window.KnowledgeGraphVisualizer && typeof window.KnowledgeGraphVisualizer.loadSubgraph === 'function') {
-      let uid = 1;
-      let mid = 1;
-      if (userKey === 'user2') uid = 2;
-      else if (userKey === 'user3') uid = 3;
-      else if (userKey === 'user42') uid = 42;
-      else if (userKey === 'live_session') {
-        const uRatings = (window.MoodGraphState && window.MoodGraphState.userRatings) || {};
-        const rIds = Object.keys(uRatings).map(Number);
-        if (rIds.length > 0) mid = rIds[rIds.length - 1];
-      }
-      window.KnowledgeGraphVisualizer.loadSubgraph(uid, mid);
+      window.KnowledgeGraphVisualizer.loadSubgraph(userKey, null);
     }
 
     // Đồng bộ sang Mode A Persona nếu khác (chống đệ quy vô tận bằng _isSyncingLabUser)
@@ -3539,6 +3529,9 @@
       renderKnowledgeGraphDiagram();
       if (visualizer3D && typeof visualizer3D.updateUserCenterForSelectedUser === 'function') {
         visualizer3D.updateUserCenterForSelectedUser('live_session');
+      }
+      if (window.KnowledgeGraphVisualizer && window.KnowledgeGraphVisualizer.network) {
+        window.KnowledgeGraphVisualizer.loadSubgraph('live_session', null);
       }
     }
   }
@@ -3605,9 +3598,12 @@
       }
 
       if (window.KnowledgeGraphVisualizer) {
+        window.KnowledgeGraphVisualizer.currentUserId = AcademicLabState.selectedUser || 'user1';
+        window.KnowledgeGraphVisualizer.currentMovieId = null;
         if (!window.KnowledgeGraphVisualizer.network) {
           window.KnowledgeGraphVisualizer.init('vis-graph-container');
         } else {
+          window.KnowledgeGraphVisualizer.loadSubgraph(AcademicLabState.selectedUser || 'user1', null);
           window.KnowledgeGraphVisualizer.resetCamera();
         }
       }
